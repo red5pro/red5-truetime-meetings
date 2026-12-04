@@ -270,6 +270,16 @@ const VideoCard = React.memo<VideoCardProps>((props) => {
             </StatusBadge>
           ) : undefined
         }
+        indicator={
+          connectionQuality > 0 ? (
+            <ConnectionQualityBar
+              streamId={streamId}
+              isMine={isMine}
+              connectionQuality={connectionQuality}
+              theme={theme}
+            />
+          ) : undefined
+        }
         actions={
           hidePin ? undefined : (
             <TileActions
@@ -288,15 +298,6 @@ const VideoCard = React.memo<VideoCardProps>((props) => {
           )
         }
       />
-
-      {connectionQuality > 0 && (
-        <ConnectionQualityBar
-          streamId={streamId}
-          isMine={isMine}
-          connectionQuality={connectionQuality}
-          theme={theme}
-        />
-      )}
 
       {isOwnScreenShare && <ScreenShareWarning />}
     </Box>
