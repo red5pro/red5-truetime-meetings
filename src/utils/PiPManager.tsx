@@ -5,6 +5,7 @@ import { PictureInPicture, PictureInPictureAlt } from '@mui/icons-material';
 import { IconButton, Tooltip, useTheme } from '@mui/material';
 import { readableOn, themeColors } from 'truetime-ui';
 import defaultAvatar from '../static/images/defaultAvatar.png';
+import { applyStreamVolume, getStreamVolume } from './streamVolume.ts';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -792,7 +793,8 @@ const PiPParticipant: React.FC<PiPParticipantProps> = ({
   const retryUnmute = useCallback(() => {
     const videoEl = videoRef.current;
     if (!videoEl) return;
-    videoEl.muted = false;
+    if (uid) applyStreamVolume(videoEl, getStreamVolume(uid));
+    else videoEl.muted = false;
     videoEl.play().then(
       () => {
         setNeedsUnmute(false);
@@ -825,7 +827,10 @@ const PiPParticipant: React.FC<PiPParticipantProps> = ({
     if (!videoEl || !mediaStream) return;
 
     videoEl.srcObject = mediaStream;
-    videoEl.muted = isLocalUser;
+    // Play each stream at the volume set on its tile (only external streams have a slider)
+    if (isLocalUser) videoEl.muted = true;
+    else if (uid) applyStreamVolume(videoEl, getStreamVolume(uid));
+    else videoEl.muted = false;
     queueMicrotask(() => setNeedsUnmute(false));
     if (uid) onAutoplayBlockedChange?.(uid, false);
 
