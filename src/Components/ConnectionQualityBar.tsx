@@ -40,10 +40,6 @@ export const ConnectionQualityBar = React.memo<ConnectionQualityBarProps>(
           role="img"
           aria-label={label}
           sx={{
-            position: 'absolute',
-            bottom: 8,
-            right: 8,
-            zIndex: 2,
             display: 'flex',
             alignItems: 'flex-end',
             gap: '1px',
