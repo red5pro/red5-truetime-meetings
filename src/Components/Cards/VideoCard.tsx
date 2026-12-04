@@ -1,4 +1,4 @@
-import React, { useCallback, useState, VideoHTMLAttributes } from 'react';
+import React, { useCallback, useEffect, useState, VideoHTMLAttributes } from 'react';
 import { alpha, useTheme } from '@mui/material/styles';
 import { Box, Typography } from '@mui/material';
 import { MicOutlined, PanTool, PushPin, PushPinOutlined } from '@mui/icons-material';
@@ -14,6 +14,7 @@ import {
 } from 'truetime-ui';
 
 import { ConnectionQualityBar } from '../ConnectionQualityBar.tsx';
+import { applyStreamVolume, getStreamVolume, setStreamVolume } from '../../utils/streamVolume.ts';
 
 interface Participant {
   streamId: string;
@@ -87,21 +88,29 @@ const TileActions = React.memo<TileActionsProps>(
     setMuteParticipantDialogOpen,
   }) => {
     const { t } = useTranslation();
-    const [volume, setVolume] = useState(1);
+    const [volume, setVolume] = useState(() => getStreamVolume(streamId));
+
+    // The SDK owns the element; it is found by the id the layout gave it
+    const getVideo = useCallback(
+      () => (videoId ? (document.getElementById(videoId) as HTMLVideoElement | null) : null),
+      [videoId],
+    );
+
+    // A remounted tile (e.g. after PiP closes) gets a fresh element at full volume
+    useEffect(() => {
+      if (!isExternalStream) return;
+      const video = getVideo();
+      if (video) applyStreamVolume(video, getStreamVolume(streamId));
+    }, [isExternalStream, getVideo, streamId]);
 
     const handleVolume = useCallback(
       (value: number) => {
         setVolume(value);
-        // The SDK owns the element; it is found by the id the layout gave it
-        const video = videoId
-          ? (document.getElementById(videoId) as HTMLVideoElement | null)
-          : null;
-        if (video) {
-          video.volume = value;
-          video.muted = value === 0;
-        }
+        setStreamVolume(streamId, value);
+        const video = getVideo();
+        if (video) applyStreamVolume(video, value);
       },
-      [videoId],
+      [getVideo, streamId],
     );
 
     const handleMute = useCallback(() => {
