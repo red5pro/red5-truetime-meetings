@@ -143,10 +143,22 @@ export const useDeviceManagement = (
 
   const updateDevicesList = useCallback(async (): Promise<void> => {
     try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      mediaStream.getTracks().forEach((track) => track.stop());
+      let devices = await navigator.mediaDevices.enumerateDevices();
 
-      const devices = await navigator.mediaDevices.enumerateDevices();
+      // Labels are empty until a capture has run in this page; open only the kinds that exist,
+      // so a missing camera or mic doesn't make the whole refresh fail
+      const video = devices.some((d) => d.kind === 'videoinput');
+      const audio = devices.some((d) => d.kind === 'audioinput');
+      if (devices.some((d) => !d.label) && (video || audio)) {
+        try {
+          const mediaStream = await navigator.mediaDevices.getUserMedia({ video, audio });
+          mediaStream.getTracks().forEach((track) => track.stop());
+          devices = await navigator.mediaDevices.enumerateDevices();
+        } catch (e) {
+          log.warn('Could not open devices to read their labels:', e);
+        }
+      }
+
       const deviceList: DeviceList = {
         // iPhone/iPad (Continuity) mics last, so a first visit doesn't default to the phone
         audioInputs: deprioritizeContinuityDevices(
@@ -339,14 +351,23 @@ export const useDeviceManagement = (
       { isVideoAvailable, isAudioAvailable }: DeviceAvailability,
     ): SelectedDevices => {
       const updatedDevices = { ...selectedDevices };
+      // '' means we already found none; don't repeat the "no device" handling on every refresh
+      const stillNone = (id: string | null | undefined, list?: MediaDeviceInfo[]): boolean =>
+        id === '' && !list?.length;
 
       // Handle video device
-      if (!selectedDevices.videoDeviceId || !isVideoAvailable) {
+      if (
+        (!selectedDevices.videoDeviceId || !isVideoAvailable) &&
+        !stillNone(selectedDevices.videoDeviceId, devicesRef.current.videoInputs)
+      ) {
         updatedDevices.videoDeviceId = handleUnavailableVideoDevice();
       }
 
       // Handle audio device
-      if (!selectedDevices.audioDeviceId || !isAudioAvailable) {
+      if (
+        (!selectedDevices.audioDeviceId || !isAudioAvailable) &&
+        !stillNone(selectedDevices.audioDeviceId, devicesRef.current.audioInputs)
+      ) {
         updatedDevices.audioDeviceId = handleUnavailableAudioDevice();
       }
 
@@ -374,6 +395,15 @@ export const useDeviceManagement = (
       if (!roomState.publishStreamIdRef.current) {
         // Not publishing yet (lobby): the preview opened the system default mic (often a
         // Continuity iPhone), so move it to the microphone we picked
+        if (previousVideoId !== currentDevices.videoDeviceId && currentDevices.videoDeviceId) {
+          clientRef.current
+            .switchVideoDevice(currentDevices.videoDeviceId)
+            .then((mediaStream) => {
+              const preview = document.getElementById('red5pro-publisher') as HTMLVideoElement;
+              if (mediaStream && preview) preview.srcObject = mediaStream;
+            })
+            .catch((e) => log.error('Failed to switch camera:', e));
+        }
         if (previousAudioId !== currentDevices.audioDeviceId && currentDevices.audioDeviceId) {
           clientRef.current
             .switchAudioDevice(currentDevices.audioDeviceId)
@@ -413,7 +443,21 @@ export const useDeviceManagement = (
     [roomState.publishStreamIdRef],
   );
 
+  // A removed speaker leaves the browser on the system default while we keep its old id;
+  // Firefox and Safari often list no outputs at all, so only act when the list has some
+  const checkSpeaker = useCallback((): void => {
+    const outputs = devicesRef.current.audioOutputs;
+    const speaker = selectedSpeakerRef.current;
+    if (!speaker || !outputs?.length || outputs.some((d) => d.deviceId === speaker)) return;
+
+    const fallback = outputs.find((d) => d.deviceId === 'default') ?? outputs[0];
+    log.info('Selected speaker is gone, switching to', fallback.label || fallback.deviceId);
+    speakerSelected(fallback.deviceId);
+  }, [speakerSelected]);
+
   const checkAndUpdateVideoAudioSources = useCallback((): void => {
+    checkSpeaker();
+
     if (roomState.isPlayOnly) {
       log.info('Play only mode is active, no need to check and update video audio sources.');
       return;
@@ -438,6 +482,7 @@ export const useDeviceManagement = (
     // Switch media sources if devices changed
     switchMediaSourcesIfNeeded(previousVideoDeviceId, previousAudioDeviceId, updatedDevices);
   }, [
+    checkSpeaker,
     roomState.isPlayOnly,
     getSelectedDevices,
     setSelectedDevices,
@@ -448,11 +493,32 @@ export const useDeviceManagement = (
     switchMediaSourcesIfNeeded,
   ]);
 
+  // Run on every loaded list, even an empty one, so losing the last camera or mic is handled
   useEffect(() => {
-    if (devices.audioInputs?.length || devices.videoInputs?.length) {
+    if (devices.audioInputs || devices.videoInputs) {
       requestAnimationFrame(() => checkAndUpdateVideoAudioSources());
     }
   }, [devices, checkAndUpdateVideoAudioSources]);
+
+  // Follow devices being plugged in or removed. Plugging one in often fires several events in
+  // a row, so wait for them to settle. Only after the first load, so this doesn't open devices
+  // before permission is granted.
+  const hasLoadedDevices = Boolean(devices.audioInputs || devices.videoInputs);
+  useEffect(() => {
+    const mediaDevices = navigator.mediaDevices;
+    if (!hasLoadedDevices || !mediaDevices?.addEventListener) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onDeviceChange = (): void => {
+      clearTimeout(timer);
+      timer = setTimeout(() => updateDevicesList(), 500);
+    };
+    mediaDevices.addEventListener('devicechange', onDeviceChange);
+    return () => {
+      clearTimeout(timer);
+      mediaDevices.removeEventListener('devicechange', onDeviceChange);
+    };
+  }, [hasLoadedDevices, updateDevicesList]);
 
   return {
     selectedCamera,
