@@ -83,7 +83,8 @@ GRANT ALL ON truetime_meetings.* TO 'truetime_studio'@'%';
 
 - `PORT` - Service port (default: 3001)
 - `CONFIG_FILE` - Path to config file (default: /data/config.json)
-- `MEETINGS_CONFIG_ADMIN_TOKEN` - Authentication token for write operations (default: "default-admin-token-change-me")
+- `MEETINGS_CONFIG_ADMIN_TOKEN` - Authentication token for write operations. No default: while it is unset (or
+  still the old `default-admin-token-change-me`), `POST`/`PUT /api/config` answer 503
 - `CONFERENCE_MASTER_KEY` - Conference master key of your Red5 Cloud deployment; needed for tokens and every
   `/api/room/...` call
 - `CONFERENCE_MASTER_SECRET` - Conference master secret that goes with it
@@ -115,11 +116,11 @@ docker build -t truetime-meetings-config .
 docker run -p 3001:3001 \
   -e PORT=3001 \
   -e CONFIG_FILE=/data/config.json \
-  -e MEETINGS_CONFIG_ADMIN_TOKEN=default-admin-token-change-me \
+  -e MEETINGS_CONFIG_ADMIN_TOKEN=a-long-random-secret \
   truetime-meetings-config
 ```
 
-**Note:** For production deployments, always set a strong `MEETINGS_CONFIG_ADMIN_TOKEN` value instead of the default.
+**Note:** Use a long, random `MEETINGS_CONFIG_ADMIN_TOKEN` (e.g. `openssl rand -hex 32`).
 
 ## API Usage
 

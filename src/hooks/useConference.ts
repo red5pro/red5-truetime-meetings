@@ -24,7 +24,7 @@ import { useCustomNotification } from '../CustomNotification';
 import { usePostRequest } from './usePostRequest';
 import { peerConfig, reactions } from '../constants/config';
 import { isNull } from '../utils/utils';
-import floating from '../utils/floating';
+import floating, { escapeHtml } from '../utils/floating';
 import { useTranslation } from 'react-i18next';
 
 // Type definitions
@@ -255,7 +255,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
       floating({
         content: `
     <div style="display: flex; flex-direction: column; align-items: center; gap: 2px;">
-        <span style="font-size: 1em;">${reaction}</span>
+        <span style="font-size: 1em;">${escapeHtml(reaction)}</span>
         <span style="
             background-color: rgba(66, 66, 66, 0.7);
             color: white;
@@ -266,7 +266,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
             white-space: nowrap;
             line-height: 1.2;
             font-weight: 500;
-        ">${streamName}</span>
+        ">${escapeHtml(streamName)}</span>
     </div>
         `,
         number: 1,

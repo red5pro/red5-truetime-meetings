@@ -96,7 +96,8 @@ make sure the noise suppression model is reachable at `<path>/noise-suppression/
 
 ## Security checklist
 
-- Set a long, random `MEETINGS_CONFIG_ADMIN_TOKEN`. Anyone with it can change the app's settings.
+- Set a long, random `MEETINGS_CONFIG_ADMIN_TOKEN`. Anyone with it can change the app's settings. Without it,
+  config updates are refused.
 - Keep `CONFERENCE_MASTER_KEY` and `CONFERENCE_MASTER_SECRET` on the config service only. They never go to the
   browser.
 - Set the `VITE_AWS_*` recording upload keys on the config service, never in the app's build environment, and limit

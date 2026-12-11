@@ -3,6 +3,19 @@ import jwt from 'jsonwebtoken';
 import PubNub from 'pubnub';
 import axios from 'axios';
 
+/**
+ * A room, user or stream id as one URL path segment. Ids arrive decoded from the request path, so a
+ * `/`, `?` or `#` in them would otherwise change which Conference API endpoint gets the admin token;
+ * `.` and `..` are refused because URLs resolve them even when encoded.
+ */
+export const segment = (value) => {
+  const text = String(value);
+  if (text === '.' || text === '..') {
+    throw new Error(`Invalid path segment: ${text}`);
+  }
+  return encodeURIComponent(text);
+};
+
 class Red5Client {
   constructor(masterKey, masterSecret, host) {
     this.host = host;
@@ -381,7 +394,11 @@ class Red5Client {
     if (!roomId || !userId) {
       throw new Error('roomId and userId are required');
     }
-    return await this._makeConferenceRequest('GET', `/room/${roomId}/user/${userId}`, roomId);
+    return await this._makeConferenceRequest(
+      'GET',
+      `/room/${segment(roomId)}/user/${segment(userId)}`,
+      roomId,
+    );
   }
 
   /**
@@ -397,7 +414,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'POST',
-      `/room/${roomId}/user/${userId}/block`,
+      `/room/${segment(roomId)}/user/${segment(userId)}/block`,
       roomId,
       null,
       { blockDuration: blockDurationSeconds },
@@ -416,7 +433,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'POST',
-      `/room/${roomId}/user/${userId}/unblock`,
+      `/room/${segment(roomId)}/user/${segment(userId)}/unblock`,
       roomId,
     );
   }
@@ -432,10 +449,16 @@ class Red5Client {
     if (!roomId) {
       throw new Error('roomId is required');
     }
-    return await this._makeConferenceRequest('GET', `/room/${roomId}/users`, roomId, null, {
-      limit,
-      offset,
-    });
+    return await this._makeConferenceRequest(
+      'GET',
+      `/room/${segment(roomId)}/users`,
+      roomId,
+      null,
+      {
+        limit,
+        offset,
+      },
+    );
   }
 
   /**
@@ -447,7 +470,7 @@ class Red5Client {
     if (!roomId) {
       throw new Error('roomId is required');
     }
-    return await this._makeConferenceRequest('GET', `/room/${roomId}/hosts`, roomId);
+    return await this._makeConferenceRequest('GET', `/room/${segment(roomId)}/hosts`, roomId);
   }
 
   /**
@@ -477,7 +500,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'POST',
-      `/room/${roomId}/startRecording`,
+      `/room/${segment(roomId)}/startRecording`,
       roomId,
       data,
       params,
@@ -495,7 +518,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'POST',
-      `/room/${roomId}/stopRecording`,
+      `/room/${segment(roomId)}/stopRecording`,
       roomId,
       data,
       params,
@@ -514,7 +537,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'GET',
-      `/room/${roomId}/user/${userId}/isJoined`,
+      `/room/${segment(roomId)}/user/${segment(userId)}/isJoined`,
       roomId,
     );
   }
@@ -531,7 +554,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'POST',
-      `/room/${roomId}/user/${userId}/start-transcription`,
+      `/room/${segment(roomId)}/user/${segment(userId)}/start-transcription`,
       roomId,
     );
   }
@@ -551,7 +574,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'POST',
-      `/room/${roomId}/user/${userId}/stop-transcription`,
+      `/room/${segment(roomId)}/user/${segment(userId)}/stop-transcription`,
       roomId,
     );
   }
@@ -576,7 +599,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'POST',
-      `/room/${roomName}/external-stream/${streamId}`,
+      `/room/${segment(roomName)}/external-stream/${segment(streamId)}`,
       roomName,
     );
   }
@@ -593,7 +616,7 @@ class Red5Client {
     }
     return await this._makeConferenceRequest(
       'DELETE',
-      `/room/${roomName}/external-stream/${streamId}`,
+      `/room/${segment(roomName)}/external-stream/${segment(streamId)}`,
       roomName,
     );
   }
@@ -614,7 +637,7 @@ class Red5Client {
     if (endTime !== undefined) params.endTime = endTime;
     return await this._makeConferenceRequest(
       'GET',
-      `/room/${roomName}/transcriptions`,
+      `/room/${segment(roomName)}/transcriptions`,
       roomName,
       null,
       Object.keys(params).length ? params : null,

@@ -10,8 +10,8 @@ services:
     environment:
       - PORT=3001
       - CONFIG_FILE=/data/config.json
-      # IMPORTANT: Set a strong admin token in production!
-      - MEETINGS_CONFIG_ADMIN_TOKEN=${MEETINGS_CONFIG_ADMIN_TOKEN:-default-admin-token-change-me}
+      # Required for config updates (POST/PUT /api/config); they are refused while it is unset
+      - MEETINGS_CONFIG_ADMIN_TOKEN=${MEETINGS_CONFIG_ADMIN_TOKEN:-}
       # Conference master key and secret of the Red5 Cloud deployment. Needed for room tokens,
       # recording, captions, external streams and moderation. Never sent to the browser.
       - CONFERENCE_MASTER_KEY=${CONFERENCE_MASTER_KEY:-}
