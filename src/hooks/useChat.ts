@@ -77,7 +77,7 @@ export const useChat = (
   setRaisedHands: React.Dispatch<React.SetStateAction<string[]>>,
   toggleMic: (muted: boolean) => void,
   showInfo: (message: string, options?: ShowInfoOptions) => void,
-  participants: Record<string, { uid?: string; role?: string }>,
+  participants: Record<string, { uid?: string; role?: string; name?: string }>,
 ): UseChatReturn => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [numberOfUnReadMessages, setNumberOfUnReadMessages] = useState<number>(0);
@@ -238,11 +238,16 @@ export const useChat = (
       const eventType = notificationEvent.eventType;
       // Who sent it, as PubNub reports it (bound to their token), never the message's own claims
       const sender = chatMessage.messageEvent.publisher;
-      const senderIsHost = Object.values(participantsRef.current).some(
-        (participant) => participant.uid === sender && participant.role === USER_ROLES.ADMIN,
+      const senderParticipant = Object.values(participantsRef.current).find(
+        (participant) => participant.uid === sender,
       );
+      const senderIsHost = senderParticipant?.role === USER_ROLES.ADMIN;
+      // The name the sender's tile shows; their stream id if they aren't in the meeting. A name in
+      // the message itself could be anyone's
+      const senderName = senderParticipant?.name || sender;
 
       if (eventType === 'MESSAGE_RECEIVED') {
+        notificationEvent.name = senderName;
         if (chatMessage.messageEvent.publisher === publishStreamIdRef.current) {
           return;
         }
@@ -287,9 +292,9 @@ export const useChat = (
         handleSetMessages(notificationEvent);
       } else if (eventType === 'REACTIONS') {
         showReactionsRef.current(
+          sender,
+          senderName,
           // @ts-expect-error - legacy type mismatch, needs proper typing
-          notificationEvent.senderStreamId,
-          notificationEvent.senderStreamName,
           notificationEvent.reaction,
         );
       } else if (eventType === 'RAISED_HAND') {
@@ -302,7 +307,7 @@ export const useChat = (
       } else if (eventType === 'TURN_YOUR_MIC_OFF') {
         // Only a host may mute someone else
         if (notificationEvent.streamId === publishStreamIdRef.current && senderIsHost) {
-          showInfoRef.current(notificationEvent.senderStreamName + ' is muted you.');
+          showInfoRef.current(senderName + ' is muted you.');
           toggleMicRef.current(true);
         }
       }
