@@ -118,15 +118,20 @@ warns instead.
 
 ## URL parameters
 
-These go on a meeting link, e.g. `https://meet.example.com/meetings/team-sync?role=admin`:
+These go on a meeting link, e.g. `https://meet.example.com/meetings/team-sync?role=observer`:
 
-| Parameter  | Values                                    | What it does                                                                               |
-| ---------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `role`     | `admin`, `moderator`, `guest`, `observer` | Role in the room. Unset joins as a publisher. `admin` is the host; `observer` watches only |
-| `token`    | a conference token                        | Joins with this token instead of requesting one                                            |
-| `playOnly` | `true`                                    | Watch and listen without publishing                                                        |
+| Parameter  | Values              | What it does                                                                 |
+| ---------- | ------------------- | ---------------------------------------------------------------------------- |
+| `role`     | `guest`, `observer` | Joins with a lower role. Unset joins as a publisher; `observer` watches only |
+| `host`     | a host key          | Joins as the host. **New meeting** adds it; anyone with the link can host    |
+| `token`    | a conference token  | Joins with this token instead of requesting one                              |
+| `playOnly` | `true`              | Watch and listen without publishing                                          |
 
-When Google sign-in is on, people who join as guests always get the `guest` role.
+The config service decides the role (see
+[Roles and hosts](../config-service/README.md#roles-and-hosts)): `?role=admin` no longer makes anyone a host. With
+Google sign-in on, people who aren't signed in always get the `guest` role, and people whose email is in
+`MEETINGS_HOST_EMAILS` host every room. The link under **Meeting details** leaves the host key out; hosts get a
+separate **Copy host link**.
 
 ## Config service settings
 

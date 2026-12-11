@@ -18,6 +18,8 @@ services:
       - CONFERENCE_MASTER_SECRET=${CONFERENCE_MASTER_SECRET:-}
       # Largest local recording the service uploads to S3 for a browser, in MB
       - MEETINGS_MAX_RECORDING_UPLOAD_MB=${MEETINGS_MAX_RECORDING_UPLOAD_MB:-2048}
+      # With Google sign-in on, who hosts every room: emails and @domain entries, comma-separated
+      - MEETINGS_HOST_EMAILS=${MEETINGS_HOST_EMAILS:-}
       # Optional: keep the config in MySQL (e.g. TrueTime Studio's server, in its own schema)
       # instead of /data/config.json. Leave MEETINGS_DB_HOST empty to use the file.
       - MEETINGS_DB_HOST=${MEETINGS_DB_HOST:-}

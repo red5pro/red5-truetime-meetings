@@ -101,6 +101,7 @@ interface ConferenceState {
   roomName: string;
   token: string;
   role: UserRole;
+  setRole: (role: UserRole) => void;
   setToken: (token: string) => void;
   printStatLogs: boolean;
   printStatLogsRef: MutableRefObject<boolean>;
@@ -339,6 +340,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
     displayMessage,
     localVideoCreate,
     googleToken,
+    conferenceState.setRole,
   );
 
   const recording = useRecording(
@@ -368,6 +370,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
     conferenceState.roomName,
     conferenceState.role,
     displayMessage,
+    conferenceState.token ?? '',
   );
 
   const virtualBackground: VirtualBackground = useVirtualBackground(

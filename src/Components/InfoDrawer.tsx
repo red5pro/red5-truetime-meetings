@@ -46,7 +46,13 @@ const InfoDrawer = React.memo<InfoDrawerProps>((props) => {
   const appVersion: string = getRuntimeConfig().VITE_VERSION || 'unknown';
   const buildTime: string = getRuntimeConfig().VITE_BUILD_TIME || 'unknown';
 
-  const meetingLink: string = window.location.href;
+  // The host key stays out of the link people are invited with; hosts copy it separately
+  const currentUrl = new URL(window.location.href);
+  const hostLink: string | undefined = currentUrl.searchParams.has('host')
+    ? currentUrl.href
+    : undefined;
+  currentUrl.searchParams.delete('host');
+  const meetingLink: string = currentUrl.href;
 
   return (
     <Red5Drawer
@@ -90,7 +96,12 @@ const InfoDrawer = React.memo<InfoDrawerProps>((props) => {
           style={{ flex: '1 1 auto', overflowY: 'hidden' }}
         >
           <TabGrid container sx={{ pb: 0 }} direction="column">
-            <InfoTab meetingLink={meetingLink} appVersion={appVersion} buildTime={buildTime} />
+            <InfoTab
+              meetingLink={meetingLink}
+              hostLink={hostLink}
+              appVersion={appVersion}
+              buildTime={buildTime}
+            />
           </TabGrid>
         </Grid>
       </InfoGrid>

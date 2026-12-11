@@ -32,13 +32,9 @@ export const useConferenceState = () => {
   const _getInitRole = (): UserRole => {
     let initRole: UserRole;
 
+    // Only roles that need no proof come from the link. Hosting needs a host link (`?host=`) or an
+    // allow-listed Google sign-in; the config service decides and returns the role with the token.
     switch (getUrlParameter('role')) {
-      case 'admin':
-        initRole = USER_ROLES.ADMIN;
-        break;
-      case 'moderator':
-        initRole = USER_ROLES.MODERATOR;
-        break;
       case 'guest':
         initRole = USER_ROLES.GUEST;
         break;

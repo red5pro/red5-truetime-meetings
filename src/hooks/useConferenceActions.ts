@@ -1,7 +1,7 @@
 // hooks/useConferenceActions.ts
 import { useCallback, useRef, useEffect, MutableRefObject } from 'react';
 import { USER_ROLES, UserRole } from '../constants/userRoles';
-import { isConfigServiceAvailable, updateMetaData } from '../utils/utils';
+import { getUrlParameter, isConfigServiceAvailable, updateMetaData } from '../utils/utils';
 import { MetaDataKeys } from '../constants/metaDataKeys';
 import log from 'loglevel';
 import { getRuntimeConfig } from '../utils/configStore';
@@ -75,6 +75,8 @@ interface ParticipantsHook {
 
 interface TokenResponse {
   token: string;
+  /** The role the config service granted, which may differ from the one asked for */
+  role?: UserRole;
 }
 
 interface PostData {
@@ -102,6 +104,7 @@ export const useConferenceActions = (
   displayMessage: (message: string) => void,
   localVideoCreate: () => Promise<void>,
   googleToken: string | null,
+  setRole: (role: UserRole) => void,
 ): UseConferenceActionsReturn => {
   // Use refs to store latest function references without triggering re-renders
   const postDataRef = useRef(postData);
@@ -234,6 +237,8 @@ export const useConferenceActions = (
               roomId: roomName,
               role: role,
               expirationMinutes: 300,
+              // From a host link; the config service checks it before granting the host role
+              hostKey: getUrlParameter('host') || undefined,
             },
             {
               headers: {
@@ -243,6 +248,10 @@ export const useConferenceActions = (
           );
 
           setTokenRef.current(result.token);
+          if (result.role && result.role !== role) {
+            setRole(result.role);
+            if (result.role === USER_ROLES.GUEST) roomState.setIsWaitingApproval(true);
+          }
         } else {
           result = { token: '' };
           setTokenRef.current('');
@@ -250,7 +259,17 @@ export const useConferenceActions = (
       } catch (error) {
         log.error('Join failed:', error);
 
-        displayMessageRef.current('There was an error generating the token. Please try again.');
+        // The config service refuses an expired Google sign-in
+        const signInExpired =
+          !!googleToken &&
+          googleToken !== 'guest' &&
+          error instanceof Error &&
+          error.message.includes('status: 401');
+        displayMessageRef.current(
+          signInExpired
+            ? 'Your sign-in has expired. Reload the page and sign in again.'
+            : 'There was an error generating the token. Please try again.',
+        );
         roomState.setIsJoining(false);
         roomState.setIsWaitingApproval(false);
         return;
@@ -265,7 +284,7 @@ export const useConferenceActions = (
           roomName,
           generatedStreamId,
           result?.token ?? '',
-          role,
+          result?.role ?? role,
           streamToUse,
           !mediaControls.isMyCamTurnedOff,
           !mediaControls.isMyMicMuted,
@@ -280,7 +299,7 @@ export const useConferenceActions = (
         roomState.setIsWaitingApproval(false);
       }
     },
-    [client, roomState, mediaControls, role, googleToken, preJoinChecks],
+    [client, roomState, mediaControls, role, googleToken, preJoinChecks, setRole],
   );
 
   const leaveRoom = useCallback(async (): Promise<void> => {

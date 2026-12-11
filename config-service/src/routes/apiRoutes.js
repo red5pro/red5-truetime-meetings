@@ -18,8 +18,17 @@ router.get('/config', configController.getConfig);
 router.post('/config', authMiddleware, configController.updateConfig.bind(configController));
 router.put('/config', authMiddleware, configController.replaceConfig.bind(configController));
 
-// Token Routes. Public: this is how a browser gets its conference token
+// Token Routes. Public: this is how a browser gets its conference token. The role is decided
+// there: hosting needs a host key, a host's conference token or an allow-listed Google sign-in
 router.post('/generate-token', tokenController.generateToken.bind(tokenController));
+// Public: a new room with a random id and its host key ("New meeting")
+router.post('/rooms', tokenController.createRoom.bind(tokenController));
+// The host key of a named room, for admins and integrations
+router.post(
+  '/rooms/:roomId/host-key',
+  authMiddleware,
+  tokenController.getHostKey.bind(tokenController),
+);
 
 // Room Routes. The user list stays public: the lobby shows who is in the room before joining
 router.get('/room/:roomId/users', roomController.getUsers.bind(roomController));

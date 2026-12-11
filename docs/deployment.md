@@ -105,9 +105,10 @@ make sure the noise suppression model is reachable at `<path>/noise-suppression/
 - Keep `.env` files out of image builds. The repo's `.dockerignore` does this for the app image, because Vite
   builds every `VITE_*` value into the JavaScript.
 - Serve everything over HTTPS.
-- Room calls to the config service need a conference token, but anyone can request one from
-  `POST /api/generate-token` for any room and role. Rate limit the config service at your proxy, especially that
-  endpoint.
+- Room calls to the config service need a conference token. Anyone can request one from
+  `POST /api/generate-token` for any room, but only as a participant: hosting needs a host link or an allow-listed
+  Google sign-in (see [Roles and hosts](../config-service/README.md#roles-and-hosts)). Rate limit the config service
+  at your proxy, especially that endpoint and `POST /api/rooms`.
 
 ## Upgrading
 

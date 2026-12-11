@@ -5,20 +5,42 @@ import { Keyboard, VideoCall } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { nanoid } from 'nanoid';
+import { enqueueSnackbar } from 'notistack';
 import { Button, Heading, Input, Text, themeColors, enterAnimation, motion } from 'truetime-ui';
 import Logo from 'truetime-ui/assets/images/red5-cloud-logo.svg';
 import { getRuntimeConfig } from '../../utils/configStore';
+import { getBackendConfig } from '../../utils/conferenceConfig';
+import { makePostRequest } from '../../hooks/usePostRequest';
 import { roomPathFromInput } from './roomPath';
 
 function Home() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [room, setRoom] = useState('');
+  const [creating, setCreating] = useState(false);
 
   const logoUrl = getRuntimeConfig().VITE_LOGO_URL || Logo;
   const roomPath = roomPathFromInput(room);
 
-  const handleNewMeeting = () => navigate(`/${nanoid(8)}`);
+  // With the config service, it picks the room and returns its host key: the creator hosts it
+  const handleNewMeeting = async () => {
+    const backend = getBackendConfig();
+    if (!backend.shouldGenerateToken) {
+      navigate(`/${nanoid(8)}`);
+      return;
+    }
+    setCreating(true);
+    try {
+      const { roomId, hostKey } = await makePostRequest<{ roomId: string; hostKey: string }>(
+        `${backend.host}/api/rooms`,
+        {},
+      );
+      navigate(`/${encodeURIComponent(roomId)}?host=${encodeURIComponent(hostKey)}`);
+    } catch {
+      enqueueSnackbar(t("Couldn't create a meeting. Please try again."), { variant: 'error' });
+      setCreating(false);
+    }
+  };
 
   const handleJoin = (event: FormEvent) => {
     event.preventDefault();
@@ -79,6 +101,7 @@ function Home() {
           fullWidth
           startIcon={<VideoCall />}
           onClick={handleNewMeeting}
+          loading={creating}
         >
           {t('New meeting')}
         </Button>

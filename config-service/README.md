@@ -11,7 +11,10 @@ How the app uses it is described in [Configuration](../docs/configuration.md) an
 - **GET /api/config** - Retrieve current configuration (public)
 - **POST /api/config** - Update configuration (partial updates supported, requires authentication)
 - **PUT /api/config** - Replace entire configuration (requires authentication)
-- **POST /api/generate-token** - Conference token for a user, room and role
+- **POST /api/generate-token** - Conference token for a user and room; the service decides the role (see
+  [Roles and hosts](#roles-and-hosts))
+- **POST /api/rooms** - A new room with a random id and its host key (public; the app's "New meeting")
+- **POST /api/rooms/{room}/host-key** - The host key of any room (requires the admin token)
 - **/api/room/...** and **/api/external-streams** - Recording, transcription, external streams, room users and
   blocking, forwarded to Red5's conference API (see [src/routes/apiRoutes.js](src/routes/apiRoutes.js))
 - **POST /api/room/{room}/local-recording** - Stores a browser's local recording (a zip, sent as the request
@@ -29,21 +32,37 @@ Room calls need `Authorization: Bearer <conference token>`, the token `POST /api
 checks its signature with the deployment's conference secret, so it needs `CONFERENCE_MASTER_KEY` and
 `CONFERENCE_MASTER_SECRET` (without them these calls answer 503).
 
-| Endpoint                                                                                                                                                      | Token needed                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `GET /api/room/{room}/user/{user}/isJoined`, `POST .../startRecording`, `.../stopRecording`, `.../local-recording`                                            | For that room                    |
-| `GET /api/room/{room}/transcriptions`, `POST .../user/{user}/start-transcription`, `.../stop-transcription`                                                   | For that room                    |
-| `POST` / `DELETE /api/room/{room}/external-stream/{stream}`                                                                                                   | For that room                    |
-| `POST /api/room/{room}/user/{user}/block`, `.../unblock`                                                                                                      | For that room, with role `admin` |
-| `GET /api/external-streams`                                                                                                                                   | Any room                         |
-| `GET /api/config`, `POST /api/generate-token`, `GET /api/room/{room}/users`, `GET /api/check-node-group-availability`, `GET /health`, `GET /api/health-check` | None                             |
+| Endpoint                                                                                                                                                                         | Token needed                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `GET /api/room/{room}/user/{user}/isJoined`, `POST .../startRecording`, `.../stopRecording`, `.../local-recording`                                                               | For that room                    |
+| `GET /api/room/{room}/transcriptions`, `POST .../user/{user}/start-transcription`, `.../stop-transcription`                                                                      | For that room                    |
+| `POST` / `DELETE /api/room/{room}/external-stream/{stream}`                                                                                                                      | For that room                    |
+| `POST /api/room/{room}/user/{user}/block`, `.../unblock`                                                                                                                         | For that room, with role `admin` |
+| `GET /api/external-streams`                                                                                                                                                      | Any room                         |
+| `GET /api/config`, `POST /api/generate-token`, `POST /api/rooms`, `GET /api/room/{room}/users`, `GET /api/check-node-group-availability`, `GET /health`, `GET /api/health-check` | None                             |
 
 Without a token the answer is 401, with a token for another room or the wrong role 403. The public calls are the ones a
 browser makes before it has a token: loading the settings, getting the token, and the lobby's list of who is in the
 room.
 
-`POST /api/generate-token` issues a token for whatever room and role it is asked for, so a token proves the caller went
-through it, not who they are. Restricting who may get a token (for example a host role) needs sign-in on the service.
+## Roles and hosts
+
+`POST /api/generate-token` takes `userId`, `roomId` (1-128 characters each), `role`, `expirationMinutes` (capped at 300) and optionally `hostKey`, and returns `{ "token": "...", "role": "..." }`. The `role` asked for is a request; the
+service decides:
+
+1. With Google sign-in on (`VITE_ENABLE_GOOGLE_AUTH`), a caller without a valid Google ID token in
+   `Authorization: Bearer ...` gets `guest`. The service checks the token's signature against Google's certificates
+   and its audience against `VITE_GOOGLE_CLIENT_ID`; an invalid or expired one answers 401.
+2. `guest` and `subscriber` are granted as asked.
+3. `admin` (or `moderator`, if asked for) needs proof, one of:
+   - a **host key** for the room, from a host link (`?host=<key>`). Host keys are an HMAC of the room id with the
+     conference secret: `POST /api/rooms` returns one for a new random room, and
+     `POST /api/rooms/{room}/host-key` (admin token) returns one for any room. Rotating the conference secret
+     invalidates them all;
+   - a Google sign-in with a verified email listed in `MEETINGS_HOST_EMAILS`;
+   - a conference token for the same room with that role, in `Authorization` (how a host's screen share gets its
+     token).
+4. Anyone else gets `publisher`.
 
 ## Configuration
 
@@ -89,6 +108,8 @@ GRANT ALL ON truetime_meetings.* TO 'truetime_studio'@'%';
   `/api/room/...` call
 - `CONFERENCE_MASTER_SECRET` - Conference master secret that goes with it
 - `MEETINGS_MAX_RECORDING_UPLOAD_MB` - Largest local recording accepted for upload (default: 2048)
+- `MEETINGS_HOST_EMAILS` - With Google sign-in on, who hosts every room: emails and `@domain` entries,
+  comma-separated (e.g. `alex@example.com,@red5.net`)
 - `VITE_*` - Starting values for the app's settings, used only when the config is first created (see
   [Configuration](../docs/configuration.md#settings))
 - `MEETINGS_DB_HOST` - MySQL host; with `MEETINGS_DB_USER`, stores the config in the database

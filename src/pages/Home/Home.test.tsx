@@ -10,6 +10,13 @@ vi.mock('react-i18next', () => ({
 const navigate = vi.fn();
 vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 vi.mock('nanoid', () => ({ nanoid: () => 'abcd1234' }));
+vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }));
+const backend = { host: 'https://config.example.com', shouldGenerateToken: false };
+vi.mock('../../utils/conferenceConfig', () => ({ getBackendConfig: () => backend }));
+const makePostRequest = vi.fn();
+vi.mock('../../hooks/usePostRequest', () => ({
+  makePostRequest: (...args: unknown[]) => makePostRequest(...args),
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,6 +28,8 @@ afterEach(() => {
   container?.remove();
   root = null;
   navigate.mockClear();
+  makePostRequest.mockReset();
+  backend.shouldGenerateToken = false;
 });
 
 function render() {
@@ -52,6 +61,17 @@ describe('Home', () => {
     render();
     act(() => container.querySelector<HTMLButtonElement>('#create_meeting_button')!.click());
     expect(navigate).toHaveBeenCalledWith('/abcd1234');
+  });
+
+  it('opens a new meeting from the config service with its host link', async () => {
+    backend.shouldGenerateToken = true;
+    makePostRequest.mockResolvedValue({ roomId: 'r00m', hostKey: 'k/y' });
+    render();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('#create_meeting_button')!.click(),
+    );
+    expect(makePostRequest).toHaveBeenCalledWith('https://config.example.com/api/rooms', {});
+    expect(navigate).toHaveBeenCalledWith('/r00m?host=k%2Fy');
   });
 
   it('joins once a room is typed, with the button or Enter', () => {

@@ -9,14 +9,16 @@ interface InfoTabProps {
   appVersion: string;
   buildTime: string;
   meetingLink: string;
+  /** The meeting link with its host key, shown only to someone who joined with one */
+  hostLink?: string;
 }
 
-function InfoTab({ appVersion, buildTime, meetingLink }: InfoTabProps): JSX.Element {
+function InfoTab({ appVersion, buildTime, meetingLink, hostLink }: InfoTabProps): JSX.Element {
   const { t } = useTranslation();
 
-  const handleCopyLink = async (): Promise<void> => {
+  const copyLink = async (link: string): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(meetingLink);
+      await navigator.clipboard.writeText(link);
       enqueueSnackbar(t('Link copied'), { variant: 'info', autoHideDuration: 1500 });
     } catch (error) {
       // Browsers without the clipboard API, or without permission to use it
@@ -70,10 +72,28 @@ function InfoTab({ appVersion, buildTime, meetingLink }: InfoTabProps): JSX.Elem
           shape="pill"
           color="secondary"
           startIcon={<ContentCopy fontSize="small" />}
-          onClick={handleCopyLink}
+          onClick={() => copyLink(meetingLink)}
         >
           {t('Copy joining info')}
         </Button>
+
+        {hostLink && (
+          <Box>
+            <Button
+              id="copy-host-link-button"
+              shape="pill"
+              variant="text"
+              color="inherit"
+              startIcon={<ContentCopy fontSize="small" />}
+              onClick={() => copyLink(hostLink)}
+            >
+              {t('Copy host link')}
+            </Button>
+            <Text tone="muted" variant="caption" component="div">
+              {t('Anyone with the host link can host this meeting. Share it only with co-hosts.')}
+            </Text>
+          </Box>
+        )}
       </Box>
 
       {/* Build details */}
