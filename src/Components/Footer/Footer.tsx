@@ -562,7 +562,8 @@ function Footer(props: FooterProps) {
                 }
                 externalStreamsDrawerOpen={props?.externalStreamsDrawerOpen}
                 handleExternalStreamsDrawerOpen={props?.handleExternalStreamsDrawerOpen}
-                hideExternalStreams={!isExternalStreamsEnabled || !props?.isHost}
+                hideExternalStreams={!isExternalStreamsEnabled}
+                canUseExternalStreams={!!props?.isHost}
               />
             )}
 
@@ -580,10 +581,12 @@ function Footer(props: FooterProps) {
             infoDrawerOpen={props?.infoDrawerOpen}
             handleInfoDrawerOpen={props?.handleInfoDrawerOpen}
           />
-          <ExternalStreamsButton
-            open={props?.externalStreamsDrawerOpen}
-            onClick={props?.handleExternalStreamsDrawerOpen}
-          />
+          {props?.isHost && (
+            <ExternalStreamsButton
+              open={props?.externalStreamsDrawerOpen}
+              onClick={props?.handleExternalStreamsDrawerOpen}
+            />
+          )}
           {(props?.isLocalRecordingActive || !isNull(props?.localRecordingStatus)) && (
             <LocalRecordingButton
               open={props?.localRecordingDrawerOpen}

@@ -77,6 +77,8 @@ interface MoreOptionsButtonProps {
   externalStreamsDrawerOpen?: boolean;
   handleExternalStreamsDrawerOpen?: (open: boolean) => void;
   hideExternalStreams?: boolean;
+  /** External streams are for hosts; others don't see the item */
+  canUseExternalStreams?: boolean;
 }
 
 function MoreOptionsButton(props: MoreOptionsButtonProps) {
@@ -388,34 +390,36 @@ function MoreOptionsButton(props: MoreOptionsButtonProps) {
           />
         </MenuItem>
 
-        <MenuItem
-          onClick={!props?.hideExternalStreams ? handleExternalStreamsToggle : undefined}
-          disabled={props?.hideExternalStreams}
-        >
-          <ListItemIcon>
-            <SvgIcon
-              size={24}
-              viewBox="0 0 512 512"
-              name={'database'}
-              color={getMenuIconColor()}
-              // @ts-expect-error - prop type mismatch with legacy component props
-              style={{ opacity: props?.hideExternalStreams ? 0.5 : 1 }}
+        {props?.canUseExternalStreams !== false && (
+          <MenuItem
+            onClick={!props?.hideExternalStreams ? handleExternalStreamsToggle : undefined}
+            disabled={props?.hideExternalStreams}
+          >
+            <ListItemIcon>
+              <SvgIcon
+                size={24}
+                viewBox="0 0 512 512"
+                name={'database'}
+                color={getMenuIconColor()}
+                // @ts-expect-error - prop type mismatch with legacy component props
+                style={{ opacity: props?.hideExternalStreams ? 0.5 : 1 }}
+              />
+            </ListItemIcon>
+            <ListItemText
+              id={'more-options-external-streams-button'}
+              primary={
+                props?.hideExternalStreams
+                  ? t('Upgrade your plan to support external streams')
+                  : t('External Streams')
+              }
+              sx={{
+                '& .MuiListItemText-primary': {
+                  color: props?.hideExternalStreams ? 'text.disabled' : 'text.primary',
+                },
+              }}
             />
-          </ListItemIcon>
-          <ListItemText
-            id={'more-options-external-streams-button'}
-            primary={
-              props?.hideExternalStreams
-                ? t('Upgrade your plan to support external streams')
-                : t('External Streams')
-            }
-            sx={{
-              '& .MuiListItemText-primary': {
-                color: props?.hideExternalStreams ? 'text.disabled' : 'text.primary',
-              },
-            }}
-          />
-        </MenuItem>
+          </MenuItem>
+        )}
         {devMenuItems({
           onAddFakeParticipant: props?.onAddFakeParticipant,
           onRemoveFakeParticipant: props?.onRemoveFakeParticipant,
