@@ -19,7 +19,8 @@ How the app uses it is described in [Configuration](../docs/configuration.md) an
   blocking, forwarded to Red5's conference API (see [src/routes/apiRoutes.js](src/routes/apiRoutes.js))
 - **POST /api/room/{room}/local-recording** - Stores a browser's local recording (a zip, sent as the request
   body) in S3 with the `VITE_AWS_*` keys kept here. Needs `Authorization: Bearer <conference token>` for that room.
-  Returns `{ "success": true, "key": "..." }`; 401 without a valid token, 413 over the size limit, 503 when S3 isn't
+  Returns `{ "success": true, "key": "..." }`; 401 without a valid token, 413 over the size limit, 429 over the hourly
+  upload limits, 503 when S3 isn't
   set up
 - **GET /health** - Health check endpoint (public)
 - **Authentication** - Bearer token authentication for config writes (`MEETINGS_CONFIG_ADMIN_TOKEN`), and a
@@ -110,6 +111,8 @@ GRANT ALL ON truetime_meetings.* TO 'truetime_studio'@'%';
   `/api/room/...` call
 - `CONFERENCE_MASTER_SECRET` - Conference master secret that goes with it
 - `MEETINGS_MAX_RECORDING_UPLOAD_MB` - Largest local recording accepted for upload (default: 2048)
+- `MEETINGS_RECORDING_UPLOADS_PER_USER`, `MEETINGS_RECORDING_UPLOADS_PER_ROOM` - Local recordings a user, and a room,
+  may upload per hour (defaults: 5 and 20; more answer 429). Counted per config-service instance
 - `MEETINGS_HOST_EMAILS` - With Google sign-in on, who hosts every room: emails and `@domain` entries,
   comma-separated (e.g. `alex@example.com,@red5.net`)
 - `VITE_*` - Starting values for the app's settings, used only when the config is first created (see

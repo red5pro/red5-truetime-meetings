@@ -11,6 +11,50 @@ export const maxUploadBytes = () => {
   return (Number.isFinite(mb) && mb > 0 ? mb : DEFAULT_MAX_MB) * 1024 * 1024;
 };
 
+const HOUR = 60 * 60 * 1000;
+const DEFAULT_PER_USER = 5;
+const DEFAULT_PER_ROOM = 20;
+
+const positiveIntFromEnv = (name, fallback) => {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+};
+
+// When uploads started in the last hour, by room and by user in a room. Kept in memory, so each
+// config-service instance counts its own, and the counts reset on restart.
+const recentUploads = new Map();
+
+const recentCount = (key, now) => {
+  const times = (recentUploads.get(key) ?? []).filter((time) => now - time < HOUR);
+  if (times.length > 0) recentUploads.set(key, times);
+  else recentUploads.delete(key);
+  return times.length;
+};
+
+/**
+ * Takes an upload slot for this user and room, or returns false when either has used up its uploads
+ * for the hour. A slot is taken when the upload starts, so parallel uploads count too.
+ */
+const takeUploadSlot = (roomName, uid) => {
+  const now = Date.now();
+  if (recentUploads.size > 10000) {
+    for (const key of [...recentUploads.keys()]) recentCount(key, now);
+  }
+  const userKey = `user:${roomName}:${uid}`;
+  const roomKey = `room:${roomName}`;
+  if (
+    recentCount(userKey, now) >=
+      positiveIntFromEnv('MEETINGS_RECORDING_UPLOADS_PER_USER', DEFAULT_PER_USER) ||
+    recentCount(roomKey, now) >=
+      positiveIntFromEnv('MEETINGS_RECORDING_UPLOADS_PER_ROOM', DEFAULT_PER_ROOM)
+  ) {
+    return false;
+  }
+  for (const key of [userKey, roomKey])
+    recentUploads.set(key, [...(recentUploads.get(key) ?? []), now]);
+  return true;
+};
+
 /** Room and user names as they may appear in an S3 key */
 const keyPart = (value) =>
   String(value ?? '')
@@ -77,6 +121,12 @@ class RecordingUploadController {
     const declared = Number(req.headers['content-length']);
     if (Number.isFinite(declared) && declared > limit) {
       return res.status(413).json({ error: 'Recording is too large' });
+    }
+
+    if (!takeUploadSlot(roomName, claims.uid)) {
+      return res
+        .status(429)
+        .json({ error: 'Too many recordings uploaded in the last hour; try again later' });
     }
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
