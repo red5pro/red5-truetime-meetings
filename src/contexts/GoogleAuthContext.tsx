@@ -81,7 +81,7 @@ export const AuthProvider: React.FC<GoogleAuthProviderProps> = ({ children }) =>
               setToken(storedToken);
               setUser(decoded);
               setIsGuest(false);
-              log.info('Restored Google User session:', decoded);
+              log.info('Restored Google User session');
             }
           } catch (error) {
             log.error('Failed to decode stored token', error);
@@ -99,7 +99,7 @@ export const AuthProvider: React.FC<GoogleAuthProviderProps> = ({ children }) =>
       const decoded = jwtDecode<GoogleUser>(credential);
       setUser(decoded);
       setIsGuest(false);
-      log.info('Google User logged in:', decoded);
+      log.info('Google User logged in');
     } catch (error) {
       log.error('Failed to decode credential', error);
     }

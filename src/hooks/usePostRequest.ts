@@ -43,13 +43,6 @@ export const makePostRequest = async <T = any>(
   options: PostRequestOptions = {},
 ): Promise<T> => {
   try {
-    console.log('POST request:', {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-    });
-
     const { headers: customHeaders, ...otherOptions } = options;
 
     const response = await fetch(url, {
