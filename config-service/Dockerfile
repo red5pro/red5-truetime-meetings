@@ -9,14 +9,17 @@ RUN apt-get update \
 
 COPY package*.json ./
 
-RUN npm install --production
+# No lock file is committed, so this resolves the newest versions package.json allows
+RUN npm install --omit=dev
 
 COPY server.js red5-client.js ./
 
 COPY src ./src
 
-# Create data directory for config file
-RUN mkdir -p /data
+# Data directory for the config file, writable by the unprivileged user the service runs as
+RUN mkdir -p /data && chown node:node /data
+
+USER node
 
 EXPOSE 3001
 

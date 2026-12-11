@@ -113,3 +113,11 @@ make sure the noise suppression model is reachable at `<path>/noise-suppression/
 ## Upgrading
 
 Pull the new version, rebuild both images and restart the containers. The config (file or database) is kept.
+
+The config service now runs as the unprivileged `node` user (uid 1000). A config file written by an older image
+belongs to root, so the service can read it but not save changes. Hand the volume over once (use your volume's
+name, e.g. `config-data` with Compose, which prefixes it with the project name):
+
+```bash
+docker run --rm -v meetings-config:/data alpine chown -R 1000:1000 /data
+```
