@@ -64,6 +64,7 @@ interface MediaControls {
 }
 
 interface Participants {
+  participants: Record<string, any>;
   setRaisedHands: React.Dispatch<React.SetStateAction<string[]>>;
   guestsWaitingApproval: Record<string, any>;
   setGuestsWaitingApproval: React.Dispatch<React.SetStateAction<Record<string, any>>>;
@@ -391,6 +392,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
     participants.setRaisedHands,
     mediaControls.toggleMic,
     showInfo,
+    participants.participants,
   );
 
   const transcription = useTranscription(conferenceState.roomName, conferenceState.token);

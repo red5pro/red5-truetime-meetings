@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect, MutableRefObject } from 'react';
 import { truncateText, getLang, truncateFileName } from '../utils/utils';
 import { FileType } from 'red5pro-conference-sdk';
+import { USER_ROLES } from '../constants/userRoles';
 
 // Type definitions
 
@@ -76,6 +77,7 @@ export const useChat = (
   setRaisedHands: React.Dispatch<React.SetStateAction<string[]>>,
   toggleMic: (muted: boolean) => void,
   showInfo: (message: string, options?: ShowInfoOptions) => void,
+  participants: Record<string, { uid?: string; role?: string }>,
 ): UseChatReturn => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [numberOfUnReadMessages, setNumberOfUnReadMessages] = useState<number>(0);
@@ -87,6 +89,7 @@ export const useChat = (
   const toggleMicRef = useRef(toggleMic);
   const showInfoRef = useRef(showInfo);
   const setMessageDrawerOpenRef = useRef(setMessageDrawerOpen);
+  const participantsRef = useRef(participants);
 
   // Keep refs up to date
   useEffect(() => {
@@ -108,6 +111,10 @@ export const useChat = (
   useEffect(() => {
     setMessageDrawerOpenRef.current = setMessageDrawerOpen;
   }, [setMessageDrawerOpen]);
+
+  useEffect(() => {
+    participantsRef.current = participants;
+  }, [participants]);
 
   const handleSetMessages = useCallback((newMessage: Message) => {
     setMessages((oldMessages) => {
@@ -229,6 +236,11 @@ export const useChat = (
 
       const notificationEvent = chatMessage.messageEvent.message;
       const eventType = notificationEvent.eventType;
+      // Who sent it, as PubNub reports it (bound to their token), never the message's own claims
+      const sender = chatMessage.messageEvent.publisher;
+      const senderIsHost = Object.values(participantsRef.current).some(
+        (participant) => participant.uid === sender && participant.role === USER_ROLES.ADMIN,
+      );
 
       if (eventType === 'MESSAGE_RECEIVED') {
         if (chatMessage.messageEvent.publisher === publishStreamIdRef.current) {
@@ -281,19 +293,15 @@ export const useChat = (
           notificationEvent.reaction,
         );
       } else if (eventType === 'RAISED_HAND') {
+        // Only the sender's own hand: the stream id in the message could name anyone
         if (notificationEvent.isRaisedHand) {
-          // @ts-expect-error - callback param type mismatch with legacy types
-          setRaisedHandsRef.current((prev) => [...prev, notificationEvent.senderStreamId]);
+          setRaisedHandsRef.current((prev) => [...prev, sender]);
         } else {
-          setRaisedHandsRef.current((prev) =>
-            // @ts-expect-error - legacy type mismatch, needs proper typing
-            prev.filter(
-              (streamId) => streamId.localeCompare(notificationEvent.senderStreamId) !== 0,
-            ),
-          );
+          setRaisedHandsRef.current((prev) => prev.filter((streamId) => streamId !== sender));
         }
       } else if (eventType === 'TURN_YOUR_MIC_OFF') {
-        if (notificationEvent.streamId === publishStreamIdRef.current) {
+        // Only a host may mute someone else
+        if (notificationEvent.streamId === publishStreamIdRef.current && senderIsHost) {
           showInfoRef.current(notificationEvent.senderStreamName + ' is muted you.');
           toggleMicRef.current(true);
         }
