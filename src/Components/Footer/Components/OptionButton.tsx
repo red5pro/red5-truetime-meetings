@@ -98,6 +98,8 @@ interface OptionButtonProps {
   glass?: boolean;
   isPlayOnly?: boolean;
   isRecordingActive?: boolean;
+  /** Only hosts may record on the server; others get on-device recording only */
+  canRecordOnServer?: boolean;
   effectsDrawerOpen?: boolean;
   devices?: DeviceList;
   selectedCamera?: string;
@@ -319,6 +321,9 @@ function OptionButton(props: OptionButtonProps) {
     return theme.palette.themeColor[99]; // Pure white for menu icons
   };
 
+  const canRecordOnServer = props?.canRecordOnServer ?? true;
+  const serverRecordingChosen = serverSideRecordingChecked && canRecordOnServer;
+
   const handleStartRecording = (): void => {
     setRecordingModalOpen(true);
     handleClose();
@@ -329,8 +334,8 @@ function OptionButton(props: OptionButtonProps) {
   };
 
   const handleRecordingConfirm = (): void => {
-    const recordSeparately = serverSideRecordingChecked && recordSeparatelyChecked;
-    props?.startRecord?.(recordSeparately, serverSideRecordingChecked, localRecordingChecked);
+    const recordSeparately = serverRecordingChosen && recordSeparatelyChecked;
+    props?.startRecord?.(recordSeparately, serverRecordingChosen, localRecordingChecked);
     if (localRecordingChecked && props.startLocalRecording) {
       props.startLocalRecording();
     }
@@ -338,7 +343,7 @@ function OptionButton(props: OptionButtonProps) {
   };
 
   const handleStopRecording = (): void => {
-    props?.stopRecord?.(props.isRecordingActive, props.isLocalRecordingActive);
+    props?.stopRecord?.(props.isRecordingActive && canRecordOnServer, props.isLocalRecordingActive);
     if (props.isLocalRecordingActive && props.stopLocalRecording) {
       props.stopLocalRecording();
     }
@@ -442,82 +447,84 @@ function OptionButton(props: OptionButtonProps) {
               'Pick where this meeting is captured. Cloud and on-device are separate recordings — select either or both.',
             )}
           </Typography>
-          <Box
-            sx={{
-              border: '1px solid',
-              borderColor: serverSideRecordingChecked ? 'error.main' : 'divider',
-              borderRadius: `${radii.control}px`,
-              p: 1,
-              mb: 1.5,
-            }}
-          >
-            <FormControlLabel
-              sx={{ alignItems: 'flex-start', width: '100%', m: 0 }}
-              control={
-                <Checkbox
-                  checked={serverSideRecordingChecked}
-                  onChange={(e) => setServerSideRecordingChecked(e.target.checked)}
-                />
-              }
-              label={
-                <Box sx={{ pt: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography fontWeight={600}>{t('Server-side recording')}</Typography>
-                    <Chip label={t('SERVER-SIDE')} size="small" />
+          {canRecordOnServer && (
+            <Box
+              sx={{
+                border: '1px solid',
+                borderColor: serverSideRecordingChecked ? 'error.main' : 'divider',
+                borderRadius: `${radii.control}px`,
+                p: 1,
+                mb: 1.5,
+              }}
+            >
+              <FormControlLabel
+                sx={{ alignItems: 'flex-start', width: '100%', m: 0 }}
+                control={
+                  <Checkbox
+                    checked={serverSideRecordingChecked}
+                    onChange={(e) => setServerSideRecordingChecked(e.target.checked)}
+                  />
+                }
+                label={
+                  <Box sx={{ pt: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Typography fontWeight={600}>{t('Server-side recording')}</Typography>
+                      <Chip label={t('SERVER-SIDE')} size="small" />
+                    </Box>
+                    <Typography variant="body2" color="text.secondary">
+                      {t(
+                        'Recorded on Red5 Cloud as an MP4 file, independent of your device and connection. Best for sharing and long sessions.',
+                      )}
+                    </Typography>
                   </Box>
-                  <Typography variant="body2" color="text.secondary">
-                    {t(
-                      'Recorded on Red5 Cloud as an MP4 file, independent of your device and connection. Best for sharing and long sessions.',
-                    )}
-                  </Typography>
+                }
+              />
+              <Collapse in={serverSideRecordingChecked}>
+                <Box sx={{ pl: 4, pr: 1, pb: 0.5 }}>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        size="small"
+                        checked={gridRecordingChecked}
+                        onChange={(e) => setGridRecordingChecked(e.target.checked)}
+                      />
+                    }
+                    sx={{ alignItems: 'flex-start', width: '100%', m: 0, mt: 1 }}
+                    label={
+                      <Box>
+                        <Typography fontWeight={500}>{t('Grid recording')}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {t('Records the meeting grid view as a single MP4 file.')}
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        size="small"
+                        checked={recordSeparatelyChecked}
+                        onChange={(e) => setRecordSeparatelyChecked(e.target.checked)}
+                      />
+                    }
+                    sx={{ alignItems: 'flex-start', width: '100%', m: 0, mt: 1.5 }}
+                    label={
+                      <Box>
+                        <Typography fontWeight={500}>
+                          {t('Record participants separately')}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {t(
+                            "Records each participant's audio and video as an independent MP4 file.",
+                          )}
+                        </Typography>
+                      </Box>
+                    }
+                  />
                 </Box>
-              }
-            />
-            <Collapse in={serverSideRecordingChecked}>
-              <Box sx={{ pl: 4, pr: 1, pb: 0.5 }}>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      size="small"
-                      checked={gridRecordingChecked}
-                      onChange={(e) => setGridRecordingChecked(e.target.checked)}
-                    />
-                  }
-                  sx={{ alignItems: 'flex-start', width: '100%', m: 0, mt: 1 }}
-                  label={
-                    <Box>
-                      <Typography fontWeight={500}>{t('Grid recording')}</Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {t('Records the meeting grid view as a single MP4 file.')}
-                      </Typography>
-                    </Box>
-                  }
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      size="small"
-                      checked={recordSeparatelyChecked}
-                      onChange={(e) => setRecordSeparatelyChecked(e.target.checked)}
-                    />
-                  }
-                  sx={{ alignItems: 'flex-start', width: '100%', m: 0, mt: 1.5 }}
-                  label={
-                    <Box>
-                      <Typography fontWeight={500}>
-                        {t('Record participants separately')}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {t(
-                          "Records each participant's audio and video as an independent MP4 file.",
-                        )}
-                      </Typography>
-                    </Box>
-                  }
-                />
-              </Box>
-            </Collapse>
-          </Box>
+              </Collapse>
+            </Box>
+          )}
           <Box
             sx={{
               border: '1px solid',
@@ -564,8 +571,8 @@ function OptionButton(props: OptionButtonProps) {
             onClick={handleRecordingConfirm}
             variant="contained"
             disabled={
-              (!serverSideRecordingChecked && !localRecordingChecked) ||
-              (serverSideRecordingChecked && !gridRecordingChecked && !recordSeparatelyChecked)
+              (!serverRecordingChosen && !localRecordingChecked) ||
+              (serverRecordingChosen && !gridRecordingChecked && !recordSeparatelyChecked)
             }
           >
             {t('Start Recording')}

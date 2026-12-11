@@ -72,6 +72,8 @@ export interface MeetingPageProps {
   isMobile: boolean;
   updateAudioOutput?: () => void;
   isRecordingActive?: boolean;
+  /** The user hosts the meeting */
+  isHost?: boolean;
   didIStartServerRecording?: boolean;
   isMuteParticipantDialogOpen?: boolean;
   participantIdMuted?: string;

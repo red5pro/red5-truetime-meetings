@@ -38,24 +38,25 @@ router.get(
   roomController.checkUserJoined.bind(roomController),
 );
 
-// External Stream Routes
+// External Stream Routes. Hosts only: the list is the deployment's, not one room's
 router.get(
   '/external-streams',
-  requireConferenceToken(),
+  requireConferenceToken({ roles: ['admin'] }),
   roomController.getExternalStreams.bind(roomController),
 );
 router.post(
   '/room/:roomName/external-stream/:streamId',
-  inRoom('roomName'),
+  hostOf('roomName'),
   roomController.addExternalStream.bind(roomController),
 );
 router.delete(
   '/room/:roomName/external-stream/:streamId',
-  inRoom('roomName'),
+  hostOf('roomName'),
   roomController.removeExternalStream.bind(roomController),
 );
 
-// Recording Routes
+// Recording Routes. Anyone in the room may announce a local recording; recording on the server
+// takes a host (checked in the controller, from the serverRecording parameter)
 router.post(
   '/room/:roomName/startRecording',
   inRoom('roomName'),
@@ -85,7 +86,8 @@ router.post(
   roomController.unblockUser.bind(roomController),
 );
 
-// Transcription Routes
+// Transcription Routes. Starting or stopping takes the user themselves or a host (checked in the
+// controller)
 router.get(
   '/room/:roomName/transcriptions',
   inRoom('roomName'),

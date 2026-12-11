@@ -1,5 +1,34 @@
 import red5Service from '../services/red5Service.js';
 
+// The recording parameters the app sends; nothing else is passed on to the Conference API
+const RECORDING_PARAMS = [
+  'recordParticipantStreams',
+  'recordingType',
+  'serverRecording',
+  'localRecording',
+];
+
+const recordingParams = (query = {}) => {
+  const params = Object.fromEntries(
+    RECORDING_PARAMS.filter((key) => typeof query[key] === 'string').map((key) => [
+      key,
+      query[key],
+    ]),
+  );
+  return Object.keys(params).length > 0 ? params : null;
+};
+
+const isHost = (req) => req.conference?.role === 'admin';
+
+// Recording without serverRecording=false records on the server
+const wantsServerRecording = (req) => req.query?.serverRecording !== 'false';
+
+// Upstream errors are logged, not returned: they can describe the deployment
+const failed = (res, action, error) => {
+  console.error(`Error ${action}:`, error);
+  res.status(500).json({ error: `Failed ${action}` });
+};
+
 class RoomController {
   async getUsers(req, res) {
     try {
@@ -41,8 +70,7 @@ class RoomController {
 
       res.json(status);
     } catch (error) {
-      console.error('Error checking join status:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'checking join status', error);
     }
   }
 
@@ -52,8 +80,7 @@ class RoomController {
       const result = await red5Client.getExternalStreams();
       res.json(result);
     } catch (error) {
-      console.error('Error getting external streams:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'getting external streams', error);
     }
   }
 
@@ -68,8 +95,7 @@ class RoomController {
       const result = await red5Client.addExternalStream(roomName, streamId);
       res.json(result);
     } catch (error) {
-      console.error('Error adding external stream:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'adding external stream', error);
     }
   }
 
@@ -84,8 +110,7 @@ class RoomController {
       const result = await red5Client.removeExternalStream(roomName, streamId);
       res.json(result);
     } catch (error) {
-      console.error('Error removing external stream:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'removing external stream', error);
     }
   }
 
@@ -96,15 +121,15 @@ class RoomController {
         return res.status(400).json({ error: 'roomName is required' });
       }
 
-      const body = Object.keys(req.body || {}).length > 0 ? req.body : null;
-      const query = Object.keys(req.query || {}).length > 0 ? req.query : null;
+      if (wantsServerRecording(req) && !isHost(req)) {
+        return res.status(403).json({ error: 'Only a host can record on the server' });
+      }
 
       const red5Client = await red5Service.getClient();
-      const result = await red5Client.startRecording(roomName, body, query);
+      const result = await red5Client.startRecording(roomName, null, recordingParams(req.query));
       res.json(result);
     } catch (error) {
-      console.error('Error starting recording:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'starting recording', error);
     }
   }
 
@@ -115,15 +140,15 @@ class RoomController {
         return res.status(400).json({ error: 'roomName is required' });
       }
 
-      const body = Object.keys(req.body || {}).length > 0 ? req.body : null;
-      const query = Object.keys(req.query || {}).length > 0 ? req.query : null;
+      if (wantsServerRecording(req) && !isHost(req)) {
+        return res.status(403).json({ error: 'Only a host can record on the server' });
+      }
 
       const red5Client = await red5Service.getClient();
-      const result = await red5Client.stopRecording(roomName, body, query);
+      const result = await red5Client.stopRecording(roomName, null, recordingParams(req.query));
       res.json(result);
     } catch (error) {
-      console.error('Error stopping recording:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'stopping recording', error);
     }
   }
 
@@ -139,8 +164,7 @@ class RoomController {
       const result = await red5Client.blockUser(roomName, userId, blockDuration);
       res.json(result);
     } catch (error) {
-      console.error('Error blocking user:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'blocking user', error);
     }
   }
 
@@ -155,8 +179,7 @@ class RoomController {
       const result = await red5Client.unblockUser(roomName, userId);
       res.json(result);
     } catch (error) {
-      console.error('Error unblocking user:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'unblocking user', error);
     }
   }
 
@@ -172,8 +195,7 @@ class RoomController {
       const result = await red5Client.getTranscriptions(roomName, startTime, endTime);
       res.json(result);
     } catch (error) {
-      console.error('Error fetching transcriptions:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'fetching transcriptions', error);
     }
   }
 
@@ -183,13 +205,15 @@ class RoomController {
       if (!roomName || !userId) {
         return res.status(400).json({ error: 'roomName and userId are required' });
       }
+      if (userId !== req.conference?.uid && !isHost(req)) {
+        return res.status(403).json({ error: 'Only the user or a host can do this' });
+      }
 
       const red5Client = await red5Service.getClient();
       const result = await red5Client.startTranscription(roomName, userId);
       res.json(result);
     } catch (error) {
-      console.error('Error starting transcription:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'starting transcription', error);
     }
   }
 
@@ -199,13 +223,15 @@ class RoomController {
       if (!roomName || !userId) {
         return res.status(400).json({ error: 'roomName and userId are required' });
       }
+      if (userId !== req.conference?.uid && !isHost(req)) {
+        return res.status(403).json({ error: 'Only the user or a host can do this' });
+      }
 
       const red5Client = await red5Service.getClient();
       const result = await red5Client.stopTranscription(roomName, userId);
       res.json(result);
     } catch (error) {
-      console.error('Error stopping transcription:', error);
-      res.status(500).json({ error: error.message });
+      failed(res, 'stopping transcription', error);
     }
   }
 }
