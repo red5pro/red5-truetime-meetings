@@ -46,8 +46,10 @@ const InfoDrawer = React.memo<InfoDrawerProps>((props) => {
   const appVersion: string = getRuntimeConfig().VITE_VERSION || 'unknown';
   const buildTime: string = getRuntimeConfig().VITE_BUILD_TIME || 'unknown';
 
-  // The host key stays out of the link people are invited with; hosts copy it separately
+  // Credentials stay out of the link people are invited with: a conference token (`token`) is one
+  // person's identity and role, and never shared; hosts copy the host key separately
   const currentUrl = new URL(window.location.href);
+  currentUrl.searchParams.delete('token');
   const hostLink: string | undefined = currentUrl.searchParams.has('host')
     ? currentUrl.href
     : undefined;

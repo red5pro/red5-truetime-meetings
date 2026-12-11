@@ -102,7 +102,8 @@ token for that room and stores the file in the bucket as
 `recordings/live/streams/localrecording_<room>_<time>_<user>.zip`. The keys stay on the config service: its API
 returns them only as `***`, which tells the app that uploads are set up.
 
-The config service accepts recordings up to 2 GB; change the limit with `MEETINGS_MAX_RECORDING_UPLOAD_MB`. Give the
+The config service accepts recordings up to 2 GB; change the limit with `MEETINGS_MAX_RECORDING_UPLOAD_MB`. Each user may
+upload 5 recordings an hour and each room 20 (`MEETINGS_RECORDING_UPLOADS_PER_USER`, `MEETINGS_RECORDING_UPLOADS_PER_ROOM`). Give the
 key permission to write to that one bucket only (`s3:PutObject` and the multipart upload actions).
 
 `npm run build` stops with an error if `VITE_AWS_ACCESS_KEY` or `VITE_AWS_SECRET_ACCESS_KEY` is set in the app's
@@ -120,12 +121,12 @@ warns instead.
 
 These go on a meeting link, e.g. `https://meet.example.com/meetings/team-sync?role=observer`:
 
-| Parameter  | Values              | What it does                                                                 |
-| ---------- | ------------------- | ---------------------------------------------------------------------------- |
-| `role`     | `guest`, `observer` | Joins with a lower role. Unset joins as a publisher; `observer` watches only |
-| `host`     | a host key          | Joins as the host. **New meeting** adds it; anyone with the link can host    |
-| `token`    | a conference token  | Joins with this token instead of requesting one                              |
-| `playOnly` | `true`              | Watch and listen without publishing                                          |
+| Parameter  | Values              | What it does                                                                       |
+| ---------- | ------------------- | ---------------------------------------------------------------------------------- |
+| `role`     | `guest`, `observer` | Joins with a lower role. Unset joins as a publisher; `observer` watches only       |
+| `host`     | a host key          | Joins as the host. **New meeting** adds it; anyone with the link can host          |
+| `token`    | a conference token  | Joins with this token instead of requesting one. Left out of **Copy joining info** |
+| `playOnly` | `true`              | Watch and listen without publishing                                                |
 
 The config service decides the role (see
 [Roles and hosts](../config-service/README.md#roles-and-hosts)): `?role=admin` no longer makes anyone a host. With
