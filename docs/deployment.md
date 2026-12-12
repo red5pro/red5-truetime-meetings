@@ -35,8 +35,8 @@ docker run -p 3000:80 \
   truetime-meetings
 ```
 
-`VITE_CONFIG_SERVICE_URL` is the only variable the container reads, and it's required: the container exits without
-it. Every other setting comes from the config service.
+`VITE_CONFIG_SERVICE_URL` is required: the container exits without it. Every other setting comes from the config
+service, apart from `CSP_CONNECT_SRC` (see the [security checklist](#security-checklist)).
 
 Build the config service image from its folder:
 
@@ -105,9 +105,21 @@ make sure the noise suppression model is reachable at `<path>/noise-suppression/
 - Keep `.env` files out of image builds. The repo's `.dockerignore` does this for the app image, because Vite
   builds every `VITE_*` value into the JavaScript.
 - Serve everything over HTTPS. The image's nginx sends HSTS and a Content Security Policy from
-  [nginx-security-headers.conf](../nginx-security-headers.conf). If you load scripts, workers or frames from another
-  host (a self-hosted Mediapipe or noise suppression model, for example), add it to that policy. A blocked resource
-  shows up as a CSP error in the browser console. To see what would break without blocking anything, rename the
+  [nginx-security-headers.conf](../nginx-security-headers.conf). The browser may only connect to the app's own
+  origin, the config service, Red5 Cloud (`*.red5.net`), PubNub and the S3 storage behind chat attachments, Mediapipe
+  and Google sign-in. On a self-hosted Red5 Pro server, or with `VITE_NOISE_SUPPRESSION_ASSETS_URL` on another host,
+  list those hosts in the container's `CSP_CONNECT_SRC`, space-separated:
+
+  ```bash
+  docker run -p 3000:80 \
+    -e VITE_CONFIG_SERVICE_URL=https://meet.example.com/config \
+    -e CSP_CONNECT_SRC="https://red5.example.com wss://red5.example.com" \
+    truetime-meetings
+  ```
+
+  Docker Compose mounts the policy file as it is, so add your config service and Red5 hosts to its `connect-src`
+  there unless they share the app's origin or are on `*.red5.net`. If you load scripts, workers or frames from
+  another host, add it to the policy file too. A blocked resource shows up as a CSP error in the browser console. To see what would break without blocking anything, rename the
   header to `Content-Security-Policy-Report-Only`. If you put your own TLS proxy in front, it can send these
   headers instead.
 - Room calls to the config service need a conference token. Anyone can request one from

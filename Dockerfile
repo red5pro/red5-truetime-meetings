@@ -27,7 +27,8 @@ FROM nginx:1.31.9-alpine
 
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
+# The start-up script writes security-headers.conf from this, adding the config service to the CSP
+COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf.template
 
 # Copy built app from builder stage
 COPY --from=builder /app/dist /usr/share/nginx/html

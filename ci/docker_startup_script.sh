@@ -8,6 +8,9 @@
 #
 # Example environment variable:
 # VITE_CONFIG_SERVICE_URL='http://config-service:3001'
+#
+# It also writes the nginx security headers from their template, adding the config service origin
+# and the optional CSP_CONNECT_SRC sources to the Content Security Policy's connect-src.
 ####################################################################################################
 # Check if the environment variable is set
 if [ -z "$VITE_CONFIG_SERVICE_URL" ]; then
@@ -30,6 +33,18 @@ else
     sed -i "s|TEMPLATE_VITE_CONFIG_SERVICE_URL|$VITE_CONFIG_SERVICE_URL|g" "$FILE"
   done
 fi
+
+# Let the browser reach the config service and any CSP_CONNECT_SRC hosts (connect-src in the CSP)
+CONFIG_SERVICE_ORIGIN=$(printf '%s' "$VITE_CONFIG_SERVICE_URL" | sed -nE 's|^(https?://[^/?#]+).*|\1|p')
+case "$CSP_CONNECT_SRC" in
+  *[\"\;\#\&\\]*)
+    echo "CSP_CONNECT_SRC may only hold space-separated sources, e.g. https://red5.example.com wss://red5.example.com"
+    exit 1
+    ;;
+esac
+sed "s#connect-src 'self'#connect-src 'self' $CONFIG_SERVICE_ORIGIN $CSP_CONNECT_SRC#" \
+  /etc/nginx/snippets/security-headers.conf.template > /etc/nginx/snippets/security-headers.conf
+echo "CSP connect-src adds: $CONFIG_SERVICE_ORIGIN $CSP_CONNECT_SRC"
 
 # Verify no templates remain
 REMAINING=$(grep -l "TEMPLATE_" /usr/share/nginx/html/assets/*.js 2>/dev/null)
