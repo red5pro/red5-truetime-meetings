@@ -104,7 +104,12 @@ make sure the noise suppression model is reachable at `<path>/noise-suppression/
   the key to writing into its bucket (see [Configuration](configuration.md#recording-uploads-amazon-s3)).
 - Keep `.env` files out of image builds. The repo's `.dockerignore` does this for the app image, because Vite
   builds every `VITE_*` value into the JavaScript.
-- Serve everything over HTTPS.
+- Serve everything over HTTPS. The image's nginx sends HSTS and a Content Security Policy from
+  [nginx-security-headers.conf](../nginx-security-headers.conf). If you load scripts, workers or frames from another
+  host (a self-hosted Mediapipe or noise suppression model, for example), add it to that policy. A blocked resource
+  shows up as a CSP error in the browser console. To see what would break without blocking anything, rename the
+  header to `Content-Security-Policy-Report-Only`. If you put your own TLS proxy in front, it can send these
+  headers instead.
 - Room calls to the config service need a conference token. Anyone can request one from
   `POST /api/generate-token` for any room, but only as a participant: hosting needs a host link or an allow-listed
   Google sign-in (see [Roles and hosts](../config-service/README.md#roles-and-hosts)). Rate limit the config service
