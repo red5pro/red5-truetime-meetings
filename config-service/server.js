@@ -8,8 +8,31 @@ import healthController from './src/controllers/healthController.js';
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Behind a proxy, the hops (e.g. 1) or proxy addresses to trust for the client IP the rate limits count by
+const trustProxy = process.env.MEETINGS_TRUST_PROXY;
+if (trustProxy) app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+
+// Websites allowed to call this service from a browser, e.g. https://meet.example.com
+const allowedOrigins = (process.env.MEETINGS_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+if (!allowedOrigins.length) {
+  console.warn(
+    'MEETINGS_ALLOWED_ORIGINS is not set: any website can call this service from a browser',
+  );
+}
+
 // Middleware
-app.use(cors());
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Strict-Transport-Security': 'max-age=31536000',
+  });
+  next();
+});
+app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : undefined));
 app.use(express.json());
 
 // Routes

@@ -23,6 +23,10 @@ services:
       - MEETINGS_RECORDING_UPLOADS_PER_ROOM=${MEETINGS_RECORDING_UPLOADS_PER_ROOM:-20}
       # With Google sign-in on, who hosts every room: emails and @domain entries, comma-separated
       - MEETINGS_HOST_EMAILS=${MEETINGS_HOST_EMAILS:-}
+      # Websites allowed to call the service from a browser, comma-separated (e.g. https://meet.example.com)
+      - MEETINGS_ALLOWED_ORIGINS=${MEETINGS_ALLOWED_ORIGINS:-}
+      # Behind a proxy: hops (e.g. 1) or proxy addresses to trust for the client IP
+      - MEETINGS_TRUST_PROXY=${MEETINGS_TRUST_PROXY:-}
       # Optional: keep the config in MySQL (e.g. TrueTime Studio's server, in its own schema)
       # instead of /data/config.json. Leave MEETINGS_DB_HOST empty to use the file.
       - MEETINGS_DB_HOST=${MEETINGS_DB_HOST:-}

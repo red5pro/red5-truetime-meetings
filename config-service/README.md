@@ -113,6 +113,11 @@ GRANT ALL ON truetime_meetings.* TO 'truetime_studio'@'%';
 - `MEETINGS_MAX_RECORDING_UPLOAD_MB` - Largest local recording accepted for upload (default: 2048)
 - `MEETINGS_RECORDING_UPLOADS_PER_USER`, `MEETINGS_RECORDING_UPLOADS_PER_ROOM` - Local recordings a user, and a room,
   may upload per hour (defaults: 5 and 20; more answer 429). Counted per config-service instance
+- `MEETINGS_ALLOWED_ORIGINS` - Websites allowed to call the service from a browser, comma-separated
+  (e.g. `https://meet.example.com`). Unset, any website may (a warning is logged at start-up)
+- `MEETINGS_TRUST_PROXY` - Behind a proxy, the number of hops (e.g. `1`) or the proxy addresses (e.g. `10.0.0.0/8`)
+  to trust for the client IP. Unset, the client IP is the address that connected, so every user behind the
+  proxy shares one rate limit
 - `MEETINGS_HOST_EMAILS` - With Google sign-in on, who hosts every room: emails and `@domain` entries,
   comma-separated (e.g. `alex@example.com,@red5.net`)
 - `VITE_*` - Starting values for the app's settings, used only when the config is first created (see

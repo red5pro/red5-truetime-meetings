@@ -112,8 +112,12 @@ make sure the noise suppression model is reachable at `<path>/noise-suppression/
   headers instead.
 - Room calls to the config service need a conference token. Anyone can request one from
   `POST /api/generate-token` for any room, but only as a participant: hosting needs a host link or an allow-listed
-  Google sign-in (see [Roles and hosts](../config-service/README.md#roles-and-hosts)). Rate limit the config service
-  at your proxy, especially that endpoint and `POST /api/rooms`.
+  Google sign-in (see [Roles and hosts](../config-service/README.md#roles-and-hosts)). The config service limits
+  each client IP to 600 API requests a minute, 60 of them to that endpoint and 20 to `POST /api/rooms`, and answers
+  429 past that. The counts are kept per instance, so with several instances rate limit at your proxy too. Behind a
+  proxy, set `MEETINGS_TRUST_PROXY` so the limits count real client IPs. Users behind one NAT share a limit.
+- Set `MEETINGS_ALLOWED_ORIGINS` to the app's origin (e.g. `https://meet.example.com`) so other websites can't call
+  the config service from their visitors' browsers.
 
 ## Upgrading
 
