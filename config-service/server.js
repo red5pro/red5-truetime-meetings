@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
-import cors from 'cors';
+import corsMiddleware from './src/middleware/corsMiddleware.js';
 import apiRoutes from './src/routes/apiRoutes.js';
 import configService from './src/services/configService.js';
 import healthController from './src/controllers/healthController.js';
@@ -12,17 +12,6 @@ const PORT = process.env.PORT || 3001;
 const trustProxy = process.env.MEETINGS_TRUST_PROXY;
 if (trustProxy) app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
 
-// Websites allowed to call this service from a browser, e.g. https://meet.example.com
-const allowedOrigins = (process.env.MEETINGS_ALLOWED_ORIGINS || '')
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
-if (!allowedOrigins.length) {
-  console.warn(
-    'MEETINGS_ALLOWED_ORIGINS is not set: any website can call this service from a browser',
-  );
-}
-
 // Middleware
 app.disable('x-powered-by');
 app.use((req, res, next) => {
@@ -32,7 +21,7 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : undefined));
+app.use(corsMiddleware());
 app.use(express.json());
 
 // Routes
