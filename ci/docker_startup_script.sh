@@ -12,6 +12,10 @@
 # It also writes the nginx security headers from their template, adding the config service origin
 # and the optional CSP_CONNECT_SRC sources to the Content Security Policy's connect-src.
 ####################################################################################################
+# Where the image keeps the app and the nginx snippets (a test points these at a temporary folder)
+HTML_DIR=${STARTUP_HTML_DIR:-/usr/share/nginx/html}
+SNIPPETS_DIR=${STARTUP_SNIPPETS_DIR:-/etc/nginx/snippets}
+
 # Check if the environment variable is set
 if [ -z "$VITE_CONFIG_SERVICE_URL" ]; then
   echo "VITE_CONFIG_SERVICE_URL is not set"
@@ -21,7 +25,7 @@ fi
 echo "Looking for JavaScript files in the build output..."
 
 # Find ALL JS files that contain the template variable and replace in each
-FILES_WITH_TEMPLATE=$(grep -l "TEMPLATE_VITE_CONFIG_SERVICE_URL" /usr/share/nginx/html/assets/*.js 2>/dev/null)
+FILES_WITH_TEMPLATE=$(grep -l "TEMPLATE_VITE_CONFIG_SERVICE_URL" "$HTML_DIR"/assets/*.js 2>/dev/null)
 
 if [ -z "$FILES_WITH_TEMPLATE" ]; then
   echo "No files found containing TEMPLATE_VITE_CONFIG_SERVICE_URL"
@@ -43,11 +47,11 @@ case "$CSP_CONNECT_SRC" in
     ;;
 esac
 sed "s#connect-src 'self'#connect-src 'self' $CONFIG_SERVICE_ORIGIN $CSP_CONNECT_SRC#" \
-  /etc/nginx/snippets/security-headers.conf.template > /etc/nginx/snippets/security-headers.conf
+  "$SNIPPETS_DIR/security-headers.conf.template" > "$SNIPPETS_DIR/security-headers.conf"
 echo "CSP connect-src adds: $CONFIG_SERVICE_ORIGIN $CSP_CONNECT_SRC"
 
 # Verify no templates remain
-REMAINING=$(grep -l "TEMPLATE_" /usr/share/nginx/html/assets/*.js 2>/dev/null)
+REMAINING=$(grep -l "TEMPLATE_" "$HTML_DIR"/assets/*.js 2>/dev/null)
 if [ -n "$REMAINING" ]; then
   echo "WARNING: Some TEMPLATE_ variables not replaced in:"
   echo "$REMAINING"
