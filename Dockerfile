@@ -10,8 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 # Copy package files
 COPY package*.json ./
 
-# Install all dependencies (including dev dependencies for build)
-RUN npm install --silent
+# Install the locked versions of all dependencies (including dev dependencies for build)
+RUN npm ci --silent
 
 # Install env-cmd for environment variable handling
 RUN npm install -g env-cmd

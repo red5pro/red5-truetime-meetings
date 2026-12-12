@@ -9,8 +9,8 @@ RUN apt-get update \
 
 COPY package*.json ./
 
-# No lock file is committed, so this resolves the newest versions package.json allows
-RUN npm install --omit=dev
+# The versions in package-lock.json, without dev dependencies
+RUN npm ci --omit=dev
 
 COPY server.js red5-client.js ./
 
