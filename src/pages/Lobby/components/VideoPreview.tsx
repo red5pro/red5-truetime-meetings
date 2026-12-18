@@ -19,6 +19,7 @@ export const VideoPreview = React.memo<VideoPreviewProps>(
       <VideoCard
         name={streamName}
         showName={false}
+        fit="contain"
         id="red5pro-publisher"
         key="red5pro-publisher"
         autoPlay
