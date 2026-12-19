@@ -1,0 +1,19 @@
+# Accepted HIGH/CRITICAL trivy findings. New findings fail the SAST job.
+# Remove an entry once it is fixed. Every entry needs a statement.
+vulnerabilities: []
+
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - Dockerfile
+    statement: >-
+      The nginx image runs as root so the start-up script can write the
+      runtime config and nginx can bind port 80. Moving to a non-root user
+      needs a port change and file ownership in the image; tracked separately.
+  - id: DS-0002
+    paths:
+      - config-service/Dockerfile
+    statement: >-
+      The config service writes its config file to the /data volume. Running
+      as a non-root user needs volume ownership changes in every deployment;
+      tracked separately.

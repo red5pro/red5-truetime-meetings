@@ -17,3 +17,4 @@
 - [ ] New text goes through i18n
 - [ ] Tests added or updated
 - [ ] `npm test`, `npm run lint`, `npm run format:check` and `npm run build` pass
+- [ ] PR checks pass (`Root Repository Checks`, `Config Service Checks`, `ci-*`, `sast-*`); no secrets committed

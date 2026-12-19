@@ -1,0 +1,66 @@
+name: SAST
+
+on:
+  pull_request:
+    branches: ['epic/**', main]
+  push:
+    branches: ['epic/**', main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy:
+    name: sast-trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # package-lock.json is not committed (.gitignore), so resolve one for
+      # the scan; without it trivy finds no npm dependencies.
+      - name: Resolve lockfiles
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix config-service
+      # Dev dependencies are skipped: the app ships as a static Vite build
+      # and the config service image installs production dependencies only.
+      - name: trivy fs (vuln, misconfig, secret; HIGH, CRITICAL)
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo aquasec/trivy:0.77.0
+          fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL
+          --ignorefile .trivyignore.yaml --exit-code 1 .
+
+  gitleaks:
+    name: sast-gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_REF: ${{ github.base_ref }}
+      BEFORE_SHA: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (new commits)
+        run: |
+          case "$EVENT_NAME" in
+            pull_request) range="origin/${BASE_REF}..HEAD" ;;
+            push) range="${BEFORE_SHA}..HEAD" ;;
+            *) range="HEAD~1..HEAD" ;;
+          esac
+          if [ "$range" = "0000000000000000000000000000000000000000..HEAD" ]; then range="HEAD~1..HEAD"; fi
+          echo "Scanning $range"
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.30.1 \
+            git --no-banner --redact --verbose --log-opts="$range" /repo

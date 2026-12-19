@@ -67,8 +67,28 @@ cd config-service && npm test && npm run lint && npm run format:check
 ```
 
 Add or update tests next to the code you change (`*.test.ts` / `*.test.tsx`). A pre-commit hook formats staged
-files with Prettier. The same checks run on every pull request
-([.github/workflows/pr-checks.yml](../.github/workflows/pr-checks.yml)).
+files with Prettier.
+
+Every pull request runs these GitHub Actions jobs. All must pass.
+
+| Job                      | What it runs                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `Root Repository Checks` | `npm run build`, `npm run lint` and `npm run test:coverage` for the app on Node 24                 |
+| `Config Service Checks`  | `npm run lint`, `npm run format:check` and `npm run test:coverage` in `config-service`             |
+| `ci-shellcheck`          | `shellcheck` (severity warning) on the shell scripts                                               |
+| `ci-yaml`                | `yamllint` with `.yamllint.yml`                                                                    |
+| `ci-actionlint`          | `actionlint` on the workflows                                                                      |
+| `sast-trivy`             | `trivy fs` dependency, Dockerfile and secret scan, HIGH and CRITICAL, baseline `.trivyignore.yaml` |
+| `sast-gitleaks`          | `gitleaks` on the commits of the pull request                                                      |
+
+The first two are in [pr-checks.yml](../.github/workflows/pr-checks.yml), the others in
+[ci.yml](../.github/workflows/ci.yml) and [sast.yml](../.github/workflows/sast.yml). To run the scanners locally:
+
+```bash
+npm install --package-lock-only --ignore-scripts && npm install --package-lock-only --ignore-scripts --prefix config-service
+docker run --rm -v "$PWD:/repo" -w /repo aquasec/trivy:0.77.0 fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml --skip-dirs node_modules --skip-dirs config-service/node_modules .
+docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.30.1 git --log-opts="origin/epic/BOSTON..HEAD" /repo
+```
 
 ## Pull requests
 
@@ -78,6 +98,12 @@ The [pull request template](../.github/pull_request_template.md) asks for:
 - the epic branch it targets, and any related truetime-ui or Studio pull requests,
 - before and after screenshots for UI changes,
 - confirmation that the UI uses `truetime-ui`, text goes through i18n, tests are updated and all checks pass.
+
+Start the title with the ticket key when there is one (`TTS-123: Show the whole camera frame`). Write commit
+subjects in the imperative, capitalized, without a trailing period. Epic branches are protected: a pull request
+needs one approval from someone else, resolved review threads and passing checks. Label an emergency fix
+`hotfix`; it still needs the review. Never commit secrets (`.env` files with real values, `public/config.json`,
+tokens, keys); a committed secret must be rotated.
 
 Keep pull requests focused on one change, and update the docs when a change affects a feature, a setting or the
 API the app uses.
