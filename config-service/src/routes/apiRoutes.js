@@ -54,15 +54,16 @@ router.get(
   roomController.checkUserJoined.bind(roomController),
 );
 
-// External Stream Routes. Hosts only: the list is the deployment's, not one room's
+// External Stream Routes. The streams are the deployment's, not one room's, so listing and adding
+// them takes a host from MEETINGS_HOST_EMAILS. Any host may remove one from their room
 router.get(
   '/external-streams',
-  requireConferenceToken({ roles: ['admin'] }),
+  requireConferenceToken({ roles: ['admin'], externalStreams: true }),
   roomController.getExternalStreams.bind(roomController),
 );
 router.post(
   '/room/:roomName/external-stream/:streamId',
-  hostOf('roomName'),
+  requireConferenceToken({ roomParam: 'roomName', roles: ['admin'], externalStreams: true }),
   roomController.addExternalStream.bind(roomController),
 );
 router.delete(
@@ -102,7 +103,8 @@ router.post(
   roomController.unblockUser.bind(roomController),
 );
 
-// Transcription Routes. Starting or stopping takes the user themselves or a host (checked in the
+// Transcription Routes. Reading takes being in the room, which a guest is only once approved
+// (checked in the controller). Starting or stopping takes the user themselves or a host (checked in the
 // controller)
 router.get(
   '/room/:roomName/transcriptions',

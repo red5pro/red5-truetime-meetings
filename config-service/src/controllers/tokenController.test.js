@@ -254,7 +254,7 @@ describe('generateToken', () => {
     it('trims ids before signing', async () => {
       await generate({ userId: '  Alex_abc123 ', roomId: ` ${ROOM} ` });
 
-      expect(getConferenceToken).toHaveBeenCalledWith('Alex_abc123', ROOM, 'publisher', 60);
+      expect(getConferenceToken).toHaveBeenCalledWith('Alex_abc123', ROOM, 'publisher', 60, {});
     });
 
     it.each([

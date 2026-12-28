@@ -74,6 +74,8 @@ export interface MeetingPageProps {
   isRecordingActive?: boolean;
   /** The user hosts the meeting */
   isHost?: boolean;
+  /** The user may list and add external streams */
+  canUseExternalStreams?: boolean;
   didIStartServerRecording?: boolean;
   isMuteParticipantDialogOpen?: boolean;
   participantIdMuted?: string;

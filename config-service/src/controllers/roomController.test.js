@@ -185,13 +185,13 @@ describe('routes', () => {
 
   afterAll(() => server.close());
 
-  const tokenFor = (role, roomId = ROOM) =>
-    jwt.sign({ roomId, uid: ME, role }, SECRET, { algorithm: 'HS256' });
+  const tokenFor = (role, roomId = ROOM, claims = {}) =>
+    jwt.sign({ roomId, uid: ME, role, ...claims }, SECRET, { algorithm: 'HS256' });
 
-  const send = (method, path, role, roomId) =>
+  const send = (method, path, role, roomId, claims) =>
     fetch(`${base}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${tokenFor(role, roomId)}` },
+      headers: { Authorization: `Bearer ${tokenFor(role, roomId, claims)}` },
     });
 
   const STREAM_ROUTES = [
@@ -201,15 +201,26 @@ describe('routes', () => {
   ];
 
   it.each(STREAM_ROUTES)('%s %s is for hosts', async (method, path) => {
-    const host = await send(method, path, 'admin');
+    const host = await send(method, path, 'admin', ROOM, { externalStreams: true });
     const participant = await send(method, path, 'publisher');
 
     expect(host.status).toBe(200);
     expect(participant.status).toBe(403);
   });
 
+  it('lets a host without the claim remove an external stream, but not list or add one', async () => {
+    const statuses = [];
+    for (const [method, path] of STREAM_ROUTES) {
+      statuses.push((await send(method, path, 'admin')).status);
+    }
+
+    expect(statuses).toEqual([403, 403, 200]);
+  });
+
   it("refuses a host of another room this room's external streams", async () => {
-    const res = await send('POST', `/api/room/${ROOM}/external-stream/cam-1`, 'admin', 'other');
+    const res = await send('POST', `/api/room/${ROOM}/external-stream/cam-1`, 'admin', 'other', {
+      externalStreams: true,
+    });
 
     expect(res.status).toBe(403);
     expect(red5.addExternalStream).not.toHaveBeenCalled();

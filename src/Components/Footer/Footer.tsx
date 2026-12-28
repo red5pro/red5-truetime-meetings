@@ -128,8 +128,10 @@ interface FooterProps {
   externalStreamsDrawerOpen?: boolean;
   handleExternalStreamsDrawerOpen?: (open: boolean) => void;
   hideExternalStreams?: boolean;
-  /** The user hosts the meeting: server recording and external streams are for hosts */
+  /** The user hosts the meeting: server recording is for hosts */
   isHost?: boolean;
+  /** The user may list and add external streams */
+  canUseExternalStreams?: boolean;
   onAddFakeParticipant?: () => void;
   onRemoveFakeParticipant?: () => void;
   /** Tile ids of who is talking; ours is `streamName`. */
@@ -563,7 +565,7 @@ function Footer(props: FooterProps) {
                 externalStreamsDrawerOpen={props?.externalStreamsDrawerOpen}
                 handleExternalStreamsDrawerOpen={props?.handleExternalStreamsDrawerOpen}
                 hideExternalStreams={!isExternalStreamsEnabled}
-                canUseExternalStreams={!!props?.isHost}
+                canUseExternalStreams={!!props?.canUseExternalStreams}
               />
             )}
 
@@ -581,7 +583,7 @@ function Footer(props: FooterProps) {
             infoDrawerOpen={props?.infoDrawerOpen}
             handleInfoDrawerOpen={props?.handleInfoDrawerOpen}
           />
-          {props?.isHost && (
+          {props?.canUseExternalStreams && (
             <ExternalStreamsButton
               open={props?.externalStreamsDrawerOpen}
               onClick={props?.handleExternalStreamsDrawerOpen}

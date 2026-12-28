@@ -58,7 +58,9 @@ class HttpError extends Error {
  *   their verified email is in MEETINGS_HOST_EMAILS;
  * - a valid host key for the room makes them a host.
  *
- * `uid` is the user id their conference token proves, if they sent one.
+ * `uid` is the user id their conference token proves, if they sent one. `externalStreams` is whether
+ * they may list and add external streams, which belong to the whole deployment: only the people in
+ * MEETINGS_HOST_EMAILS, since anyone can create a room and host it.
  */
 async function identify(req, roomId, conferenceSecret) {
   const config = await configService.read();
@@ -67,6 +69,7 @@ async function identify(req, roomId, conferenceSecret) {
 
   let signedIn = false;
   let uid = null;
+  let externalStreams = false;
   let hostRole = null;
 
   let conference = null;
@@ -79,6 +82,7 @@ async function identify(req, roomId, conferenceSecret) {
   if (conference?.roomId === roomId) {
     signedIn = conference.role !== 'guest';
     uid = conference.uid;
+    externalStreams = conference.externalStreams === true;
     if (HOST_ROLES.includes(conference.role)) hostRole = conference.role;
   } else if (googleEnabled && bearer && bearer !== 'guest') {
     let claims;
@@ -90,12 +94,15 @@ async function identify(req, roomId, conferenceSecret) {
     }
     if (!claims) throw new HttpError(401, 'Google sign-in is invalid or expired');
     signedIn = true;
-    if (claims.email_verified === true && isHostEmail(claims.email)) hostRole = 'admin';
+    if (claims.email_verified === true && isHostEmail(claims.email)) {
+      hostRole = 'admin';
+      externalStreams = true;
+    }
   }
 
   if (!hostRole && isHostKey(conferenceSecret, roomId, req.body?.hostKey)) hostRole = 'admin';
 
-  return { mustBeGuest: googleEnabled && !signedIn, hostRole, uid };
+  return { mustBeGuest: googleEnabled && !signedIn, hostRole, uid, externalStreams };
 }
 
 /**
@@ -105,8 +112,7 @@ async function identify(req, roomId, conferenceSecret) {
  */
 async function isInRoom(red5Client, roomId, userId) {
   try {
-    const { users } = await red5Client.getUserList(roomId, 1000);
-    return (users ?? []).some((user) => user.uid === userId);
+    return await red5Client.isInRoom(roomId, userId);
   } catch (error) {
     console.warn('Cannot check who is in the room:', describeError(error));
     return false;
@@ -140,7 +146,13 @@ class TokenController {
 
       const minutes = tokenMinutes(expirationMinutes);
 
-      const conferenceToken = await red5Client.getConferenceToken(userId, roomId, granted, minutes);
+      const conferenceToken = await red5Client.getConferenceToken(
+        userId,
+        roomId,
+        granted,
+        minutes,
+        caller.externalStreams && granted === 'admin' ? { externalStreams: true } : {},
+      );
 
       // Never the token itself: whoever reads the logs could use it
       console.log(

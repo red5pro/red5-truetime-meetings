@@ -66,7 +66,8 @@ A token in the meeting link (`?token=...`) is always used when present.
 | `VITE_GOOGLE_CLIENT_ID`        | _(empty)_ | Google OAuth client ID, needed when Google sign-in is on              |
 
 Each flag must be the string `"true"` to turn the feature on. Features that are off show as greyed-out buttons.
-Recording, captions and external streams also have to be available on your Red5 deployment.
+Recording, captions and external streams also have to be available on your Red5 deployment. With the config service,
+external streams also need Google sign-in: only hosts listed in its `MEETINGS_HOST_EMAILS` can list and add them.
 
 ### Camera, audio and effects
 

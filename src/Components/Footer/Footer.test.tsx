@@ -31,7 +31,7 @@ afterEach(() => {
 const WIDE = 1400;
 const NARROW = 600;
 
-function renderFooter(isHost: boolean, viewportWidth: number) {
+function renderFooter(canUseExternalStreams: boolean, viewportWidth: number) {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -40,7 +40,7 @@ function renderFooter(isHost: boolean, viewportWidth: number) {
       <TrueTimeThemeProvider>
         <Footer
           {...({
-            isHost,
+            canUseExternalStreams,
             viewportWidth,
             isPlayOnly: false,
             devices: [],
@@ -60,31 +60,31 @@ const narrowMenuItem = () => {
 };
 
 describe('Footer: external streams', () => {
-  it('shows a host the toolbar button', () => {
+  it('shows the toolbar button to someone who may use them', () => {
     renderFooter(true, WIDE);
 
     expect(document.querySelector('#external-streams-button')).not.toBeNull();
   });
 
-  it('hides the toolbar button from a participant', () => {
+  it('hides the toolbar button from everyone else', () => {
     renderFooter(false, WIDE);
 
     expect(document.querySelector('#external-streams-button')).toBeNull();
   });
 
-  it('lists external streams under More for a host', () => {
+  it('lists external streams under More for someone who may use them', () => {
     renderFooter(true, NARROW);
 
     expect(narrowMenuItem()?.textContent).toBe('External Streams');
   });
 
-  it('leaves external streams out of More for a participant', () => {
+  it('leaves external streams out of More for everyone else', () => {
     renderFooter(false, NARROW);
 
     expect(narrowMenuItem()).toBeNull();
   });
 
-  it('tells a host when external streams are not part of the plan', () => {
+  it('says when external streams are not part of the plan', () => {
     runtimeConfig.VITE_ENABLE_EXTERNAL_STREAMS = 'false';
     renderFooter(true, NARROW);
 

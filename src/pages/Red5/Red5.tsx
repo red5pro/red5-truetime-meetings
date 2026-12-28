@@ -27,6 +27,7 @@ import { USER_ROLES } from '../../constants/userRoles.ts';
 // Utils
 import { setupPeerConnectionConfig } from '../../utils/utils.tsx';
 import { saveDesiredTileCount } from '../../utils/conferenceConfig.ts';
+import { canUseExternalStreams } from '../../utils/tokenUtils.ts';
 import log from 'loglevel';
 import { sharedVariables } from '../../constants/config.ts';
 
@@ -383,6 +384,7 @@ function Red5(props: Red5Props) {
               // Recording
               isRecordingActive={conference.features.recording.isRecordingActive}
               isHost={conference.ui.role === USER_ROLES.ADMIN}
+              canUseExternalStreams={canUseExternalStreams(conference.ui.token, conference.ui.role)}
               didIStartServerRecording={conference.features.recording.didIStartServerRecording}
               startRecord={(
                 recordSeparately?: boolean,

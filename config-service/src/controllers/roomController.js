@@ -202,6 +202,10 @@ class RoomController {
 
       const { startTime, endTime } = req.query;
       const red5Client = await red5Service.getClient();
+      // Anyone can get a token for a room, and a guest has one before being let in
+      if (!(await red5Client.isInRoom(roomName, req.conference?.uid))) {
+        return res.status(403).json({ error: 'Join the room to read its transcripts' });
+      }
       const result = await red5Client.getTranscriptions(roomName, startTime, endTime);
       res.json(result);
     } catch {

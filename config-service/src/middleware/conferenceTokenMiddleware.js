@@ -28,9 +28,10 @@ export async function verifyConferenceToken(token) {
  * @param {object} [options]
  * @param {string} [options.roomParam] route parameter that must match the token's room
  * @param {string[]} [options.roles] token roles allowed; any role when omitted
+ * @param {boolean} [options.externalStreams] needs the claim to list and add external streams
  */
 export const requireConferenceToken =
-  ({ roomParam, roles } = {}) =>
+  ({ roomParam, roles, externalStreams } = {}) =>
   async (req, res, next) => {
     const token = bearerToken(req);
     if (!token) {
@@ -52,6 +53,10 @@ export const requireConferenceToken =
     }
     if (roles && !roles.includes(claims.role)) {
       return res.status(403).json({ error: 'Not allowed for this role' });
+    }
+
+    if (externalStreams && claims.externalStreams !== true) {
+      return res.status(403).json({ error: 'Not allowed to use external streams' });
     }
 
     req.conference = claims;

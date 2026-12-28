@@ -573,6 +573,7 @@ const MeetingPage = React.memo<MeetingPageProps>((props) => {
         updateOutgoingBitrate={props.updateOutgoingBitrate}
         isRecordingActive={props?.isRecordingActive}
         isHost={props?.isHost}
+        canUseExternalStreams={props?.canUseExternalStreams}
         startRecord={(recordSeparately, serverRecording, localRecording) =>
           props?.startRecord?.(recordSeparately, serverRecording, localRecording)
         }
