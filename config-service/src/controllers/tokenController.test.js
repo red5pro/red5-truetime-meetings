@@ -32,13 +32,16 @@ const respond = () => {
 };
 
 let getConferenceToken;
+let isInRoom;
 let config;
 
 beforeEach(() => {
   getConferenceToken = vi.fn(async () => 'signed-token');
+  isInRoom = vi.fn(async () => false);
   vi.spyOn(red5Service, 'getClient').mockResolvedValue({
     getCredentials: () => ({ conferenceSecret: SECRET }),
     getConferenceToken,
+    isInRoom,
   });
   config = { VITE_ENABLE_GOOGLE_AUTH: 'false', VITE_GOOGLE_CLIENT_ID: 'client-id' };
   vi.spyOn(configService, 'read').mockImplementation(async () => config);
@@ -248,6 +251,94 @@ describe('generateToken', () => {
 
       expect(role).toBe('guest');
     });
+  });
+
+  describe('a user id already in the room', () => {
+    beforeEach(() => {
+      isInRoom.mockImplementation(async (room, uid) => room === ROOM && uid === 'Alex_abc123');
+    });
+
+    it('is refused to anyone else, a host included', async () => {
+      const stranger = await generate({ role: 'publisher' });
+      const host = await generate({ hostKey: hostKeyFor(SECRET, ROOM) });
+
+      expect(stranger.res.statusCode).toBe(409);
+      expect(host.res.statusCode).toBe(409);
+      expect(getConferenceToken).not.toHaveBeenCalled();
+    });
+
+    it('is refused to another participant of the room', async () => {
+      const other = jwt.sign({ roomId: ROOM, uid: 'Sam_def456', role: 'publisher' }, SECRET);
+      const { res } = await generate({}, other);
+
+      expect(res.statusCode).toBe(409);
+    });
+
+    it('is granted to its owner, who renews their token', async () => {
+      const { res } = await generate({}, conferenceToken({ role: 'publisher' }));
+
+      expect(res.statusCode).toBe(200);
+    });
+
+    it("is granted for the owner's own screen share only", async () => {
+      isInRoom.mockResolvedValue(true);
+      const userId = 'Alex_abc123-screenshare';
+      const owner = await generate({ userId }, conferenceToken({ role: 'publisher' }));
+      const stranger = await generate({ userId });
+
+      expect(owner.res.statusCode).toBe(200);
+      expect(stranger.res.statusCode).toBe(409);
+    });
+
+    it("lets people join when Red5 can't list the room", async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      isInRoom.mockRejectedValue(new Error('HTTP 404'));
+      const { res } = await generate({});
+
+      expect(res.statusCode).toBe(200);
+    });
+  });
+
+  describe('the external streams claim', () => {
+    const claims = () => getConferenceToken.mock.calls.at(-1)[4];
+
+    it('goes to a host in MEETINGS_HOST_EMAILS, and stays when they renew', async () => {
+      config.VITE_ENABLE_GOOGLE_AUTH = 'true';
+      process.env.MEETINGS_HOST_EMAILS = '@red5.net';
+      vi.mocked(verifyGoogleIdToken).mockResolvedValue({
+        email: 'kim@red5.net',
+        email_verified: true,
+      });
+      await generate({}, 'google-id-token');
+      expect(claims()).toEqual({ externalStreams: true });
+
+      const own = { roomId: ROOM, uid: 'Alex_abc123', role: 'admin', externalStreams: true };
+      await generate({}, jwt.sign(own, SECRET));
+      expect(claims()).toEqual({ externalStreams: true });
+    });
+
+    it('does not go to a host with only a host key', async () => {
+      const { role } = await generate({ hostKey: hostKeyFor(SECRET, ROOM) });
+
+      expect(role).toBe('admin');
+      expect(claims()).toEqual({});
+    });
+
+    it('does not go with a lower role', async () => {
+      const own = { roomId: ROOM, uid: 'Alex_abc123', role: 'admin', externalStreams: true };
+      await generate({ role: 'subscriber' }, jwt.sign(own, SECRET));
+
+      expect(claims()).toEqual({});
+    });
+  });
+
+  it('logs who got which token, but not the token', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await generate({ role: 'admin' });
+    const line = log.mock.calls.flat().join(' ');
+
+    expect(line).toContain('"roomId":"team-sync","userId":"Alex_abc123","role":"publisher"');
+    expect(line).not.toContain('signed-token');
   });
 
   describe('input', () => {

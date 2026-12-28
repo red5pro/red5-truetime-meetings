@@ -83,4 +83,18 @@ describe('API rate limits', () => {
     expect(statuses.slice(0, 600)).not.toContain(429);
     expect(statuses[600]).toBe(429);
   });
+
+  it.each([
+    ['config writes', 'POST', '/api/config', 30, '203.0.113.8'],
+    ['host keys', 'POST', '/api/rooms/team-sync/host-key', 60, '203.0.113.9'],
+    ['node checks', 'GET', '/api/check-node-group-availability', 60, '203.0.113.10'],
+  ])('limits %s per IP', async (_what, method, path, max, ip) => {
+    const statuses = [];
+    for (let i = 0; i <= max; i++) {
+      const res = await fetch(`${base}${path}`, { method, headers: { 'X-Forwarded-For': ip } });
+      statuses.push(res.status);
+    }
+    expect(statuses.slice(0, max)).not.toContain(429);
+    expect(statuses[max]).toBe(429);
+  });
 });

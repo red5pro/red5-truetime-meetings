@@ -45,3 +45,18 @@ describe('applyDefaultTheme', () => {
     expect(config).toEqual({ VITE_HOST: 'example.com' });
   });
 });
+
+describe('VITE_HOST validation', () => {
+  it.each(['', 'red5.example.com', 'red5.example.com:8443', '10.0.0.5'])('accepts %j', (host) => {
+    expect(validateConfig({ VITE_HOST: host })).toEqual([]);
+  });
+
+  it.each(['red5.example.com/path', 'user@evil.example', 'a.example?x=', 'a.example#', 'a b'])(
+    'rejects %j',
+    (host) => {
+      expect(validateConfig({ VITE_HOST: host })).toEqual([
+        'VITE_HOST must be a host name, without a path',
+      ]);
+    },
+  );
+});

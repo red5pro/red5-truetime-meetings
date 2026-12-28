@@ -82,4 +82,19 @@ describe('rateLimit', () => {
     hit(tight);
     expect(hit(general).next).toHaveBeenCalledOnce();
   });
+
+  it('counts the addresses of an IPv6 /64 together', () => {
+    const limiter = rateLimit(1);
+    hit(limiter, '2001:db8:1:2::1');
+
+    expect(hit(limiter, '2001:db8:1:2:aaaa:bbbb:cccc:dddd').res.statusCode).toBe(429);
+    expect(hit(limiter, '2001:db8:1:3::1').next).toHaveBeenCalledOnce();
+  });
+
+  it('counts IPv4 addresses written as IPv6 separately', () => {
+    const limiter = rateLimit(1);
+    hit(limiter, '::ffff:203.0.113.7');
+
+    expect(hit(limiter, '::ffff:203.0.113.8').next).toHaveBeenCalledOnce();
+  });
 });

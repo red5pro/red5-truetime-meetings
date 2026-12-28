@@ -169,6 +169,65 @@ describe.each(['startTranscription', 'stopTranscription'])('%s', (method) => {
   });
 });
 
+describe('getUsers', () => {
+  it('shows the lobby who is in the room, but not their roles', async () => {
+    red5.getUserList = vi.fn(async () => ({
+      userCount: 1,
+      users: [{ uid: ME, metaData: '{"name":"Alex"}', role: 'admin', token: 'secret' }],
+    }));
+
+    const res = await call('getUsers', request({ params: { roomId: ROOM } }));
+
+    expect(JSON.parse(JSON.stringify(res.body))).toEqual({
+      success: true,
+      userCount: 1,
+      users: [{ uid: ME, metaData: '{"name":"Alex"}' }],
+    });
+  });
+});
+
+describe('getTranscriptions', () => {
+  beforeEach(() => {
+    red5.getTranscriptions = vi.fn(async () => ({ totalTranscriptionCount: 0 }));
+  });
+
+  it('is for someone who is in the room', async () => {
+    red5.isInRoom = vi.fn(async () => true);
+    const res = await call('getTranscriptions', request());
+
+    expect(red5.isInRoom).toHaveBeenCalledWith(ROOM, ME);
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('refuses someone who only has a token', async () => {
+    red5.isInRoom = vi.fn(async () => false);
+    const res = await call('getTranscriptions', request({ role: 'guest' }));
+
+    expect(res.statusCode).toBe(403);
+    expect(red5.getTranscriptions).not.toHaveBeenCalled();
+  });
+
+  it("refuses everyone when Red5 can't list the room", async () => {
+    red5.isInRoom = vi.fn(async () => {
+      throw new Error('HTTP 502');
+    });
+    const res = await call('getTranscriptions', request());
+
+    expect(res.statusCode).toBe(500);
+    expect(red5.getTranscriptions).not.toHaveBeenCalled();
+  });
+});
+
+it('logs a failed call without the error, which holds the admin token', async () => {
+  const cause = { config: { headers: { Authorization: 'Bearer admin-token' } } };
+  red5.blockUser = vi.fn(async () => {
+    throw new Error('Conference API error', { cause });
+  });
+  await call('blockUser', request({ role: 'admin', params: { userId: 'Sam_def456' } }));
+
+  expect(console.error.mock.calls).toEqual([['Error blocking user']]);
+});
+
 // The same rules through the routes, with real tokens: external streams are checked by the
 // middleware, so they are only covered here
 describe('routes', () => {
