@@ -111,11 +111,14 @@ class TokenController {
       const { conferenceSecret } = red5Client.getCredentials();
       const granted = grantedRole(role, await identify(req, roomId, conferenceSecret));
 
-      const conferenceToken = await red5Client.getConferenceToken(
-        userId,
-        roomId,
-        granted,
-        tokenMinutes(expirationMinutes),
+      const minutes = tokenMinutes(expirationMinutes);
+
+      const conferenceToken = await red5Client.getConferenceToken(userId, roomId, granted, minutes);
+
+      // Never the token itself: whoever reads the logs could use it
+      console.log(
+        'Token issued:',
+        JSON.stringify({ roomId, userId, role: granted, minutes, ip: req.ip }),
       );
 
       res.json({

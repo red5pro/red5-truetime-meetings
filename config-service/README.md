@@ -67,6 +67,10 @@ service decides:
      token).
 4. Anyone else gets `publisher`.
 
+Each issued token is logged with its room, user, role, lifetime in minutes and client IP, never the token itself:
+`Token issued: {"roomId":"team-sync","userId":"Alex_abc123","role":"publisher","minutes":60,"ip":"203.0.113.7"}`.
+Behind a proxy, set `MEETINGS_TRUST_PROXY` or the IP is the proxy's.
+
 ## Configuration
 
 The service stores configuration in one of two places:
