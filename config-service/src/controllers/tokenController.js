@@ -29,15 +29,17 @@ const tokenMinutes = (value) => {
 };
 
 /**
- * The role the token gets. The client only asks: hosting needs proof, and with Google sign-in on,
- * anyone not signed in is a guest.
+ * The role the token gets. Without Google sign-in nobody can be told apart, so everyone is a
+ * publisher. With it the client only asks: hosting needs proof, and anyone not signed in is a guest.
  *
  * @param {string} requested the role asked for
  * @param {object} caller
+ * @param {boolean} caller.googleEnabled Google sign-in is on
  * @param {boolean} caller.mustBeGuest Google sign-in is on and the caller isn't signed in
  * @param {string|null} caller.hostRole the host role the caller has proved, if any
  */
-export function grantedRole(requested, { mustBeGuest, hostRole }) {
+export function grantedRole(requested, { googleEnabled, mustBeGuest, hostRole }) {
+  if (!googleEnabled) return 'publisher';
   if (mustBeGuest) return 'guest';
   if (requested === 'guest' || requested === 'subscriber') return requested;
   if (hostRole) return requested === 'moderator' ? 'moderator' : hostRole;
@@ -58,9 +60,7 @@ class HttpError extends Error {
  *   their verified email is in MEETINGS_HOST_EMAILS;
  * - a valid host key for the room makes them a host.
  *
- * `uid` is the user id their conference token proves, if they sent one. `externalStreams` is whether
- * they may list and add external streams, which belong to the whole deployment: only the people in
- * MEETINGS_HOST_EMAILS, since anyone can create a room and host it.
+ * `uid` is the user id their conference token proves, if they sent one.
  */
 async function identify(req, roomId, conferenceSecret) {
   const config = await configService.read();
@@ -69,7 +69,6 @@ async function identify(req, roomId, conferenceSecret) {
 
   let signedIn = false;
   let uid = null;
-  let externalStreams = false;
   let hostRole = null;
 
   let conference = null;
@@ -82,7 +81,6 @@ async function identify(req, roomId, conferenceSecret) {
   if (conference?.roomId === roomId) {
     signedIn = conference.role !== 'guest';
     uid = conference.uid;
-    externalStreams = conference.externalStreams === true;
     if (HOST_ROLES.includes(conference.role)) hostRole = conference.role;
   } else if (googleEnabled && bearer && bearer !== 'guest') {
     let claims;
@@ -96,13 +94,17 @@ async function identify(req, roomId, conferenceSecret) {
     signedIn = true;
     if (claims.email_verified === true && isHostEmail(claims.email)) {
       hostRole = 'admin';
-      externalStreams = true;
     }
   }
 
   if (!hostRole && isHostKey(conferenceSecret, roomId, req.body?.hostKey)) hostRole = 'admin';
 
-  return { mustBeGuest: googleEnabled && !signedIn, hostRole, uid, externalStreams };
+  return {
+    googleEnabled,
+    mustBeGuest: googleEnabled && !signedIn,
+    hostRole,
+    uid,
+  };
 }
 
 /**
@@ -146,13 +148,7 @@ class TokenController {
 
       const minutes = tokenMinutes(expirationMinutes);
 
-      const conferenceToken = await red5Client.getConferenceToken(
-        userId,
-        roomId,
-        granted,
-        minutes,
-        caller.externalStreams && granted === 'admin' ? { externalStreams: true } : {},
-      );
+      const conferenceToken = await red5Client.getConferenceToken(userId, roomId, granted, minutes);
 
       // Never the token itself: whoever reads the logs could use it
       console.log(

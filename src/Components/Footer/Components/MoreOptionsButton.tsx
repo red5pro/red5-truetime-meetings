@@ -77,7 +77,7 @@ interface MoreOptionsButtonProps {
   externalStreamsDrawerOpen?: boolean;
   handleExternalStreamsDrawerOpen?: (open: boolean) => void;
   hideExternalStreams?: boolean;
-  /** External streams are for some hosts only; others don't see the item */
+  /** Guests and observers don't see the external streams item */
   canUseExternalStreams?: boolean;
 }
 

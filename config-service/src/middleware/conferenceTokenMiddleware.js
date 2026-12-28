@@ -1,6 +1,9 @@
 import jwt from 'jsonwebtoken';
 import red5Service from '../services/red5Service.js';
 
+// Those who take part in a meeting. Guests may still be waiting to be let in; subscribers only watch
+export const PARTICIPANT_ROLES = ['admin', 'moderator', 'publisher'];
+
 /** The bearer token on the request, or '' */
 export const bearerToken = (req) => {
   const header = req.headers.authorization || '';
@@ -28,10 +31,9 @@ export async function verifyConferenceToken(token) {
  * @param {object} [options]
  * @param {string} [options.roomParam] route parameter that must match the token's room
  * @param {string[]} [options.roles] token roles allowed; any role when omitted
- * @param {boolean} [options.externalStreams] needs the claim to list and add external streams
  */
 export const requireConferenceToken =
-  ({ roomParam, roles, externalStreams } = {}) =>
+  ({ roomParam, roles } = {}) =>
   async (req, res, next) => {
     const token = bearerToken(req);
     if (!token) {
@@ -53,10 +55,6 @@ export const requireConferenceToken =
     }
     if (roles && !roles.includes(claims.role)) {
       return res.status(403).json({ error: 'Not allowed for this role' });
-    }
-
-    if (externalStreams && claims.externalStreams !== true) {
-      return res.status(403).json({ error: 'Not allowed to use external streams' });
     }
 
     req.conference = claims;

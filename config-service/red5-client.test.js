@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import jwt from 'jsonwebtoken';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pubnubOptions = vi.hoisted(() => []);
@@ -44,20 +43,6 @@ describe('Red5Client', () => {
 
     expect(pubnubOptions).toHaveLength(1);
     expect(JSON.stringify(pubnubOptions)).not.toContain(MASTER_KEY);
-  });
-
-  it('adds extra claims to a token, but never over its own', async () => {
-    const token = await client().getConferenceToken('Alex_1', 'team-sync', 'publisher', 60, {
-      externalStreams: true,
-      role: 'admin',
-    });
-
-    expect(jwt.verify(token, 'conf-secret')).toMatchObject({
-      uid: 'Alex_1',
-      roomId: 'team-sync',
-      role: 'publisher',
-      externalStreams: true,
-    });
   });
 
   it('finds a user in the room by their exact id', async () => {

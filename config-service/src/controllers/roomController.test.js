@@ -59,35 +59,26 @@ describe.each([
   ['startRecording', 'startRecording'],
   ['stopRecording', 'stopRecording'],
 ])('%s', (method, red5Method) => {
-  it('lets a host record on the server', async () => {
-    const res = await call(method, request({ role: 'admin', query: { serverRecording: 'true' } }));
+  it.each(['admin', 'moderator', 'publisher'])('lets a %s record on the server', async (role) => {
+    const res = await call(method, request({ role, query: { serverRecording: 'true' } }));
 
     expect(res.statusCode).toBe(200);
     expect(red5[red5Method]).toHaveBeenCalledOnce();
   });
 
-  it('refuses server recording to a participant', async () => {
-    const res = await call(method, request({ query: { serverRecording: 'true' } }));
+  it.each(['guest', 'subscriber'])('refuses server recording to a %s', async (role) => {
+    const res = await call(method, request({ role, query: { serverRecording: 'true' } }));
 
     expect(res.statusCode).toBe(403);
     expect(red5[red5Method]).not.toHaveBeenCalled();
   });
 
   it('treats a request without serverRecording as server recording', async () => {
-    const res = await call(method, request());
+    const res = await call(method, request({ role: 'guest' }));
 
     expect(res.statusCode).toBe(403);
     expect(red5[red5Method]).not.toHaveBeenCalled();
   });
-
-  it.each(['moderator', 'guest', 'subscriber'])(
-    'refuses server recording to a %s',
-    async (role) => {
-      const res = await call(method, request({ role, query: { serverRecording: 'true' } }));
-
-      expect(res.statusCode).toBe(403);
-    },
-  );
 
   it('lets a participant announce an on-device recording', async () => {
     const res = await call(
@@ -244,13 +235,13 @@ describe('routes', () => {
 
   afterAll(() => server.close());
 
-  const tokenFor = (role, roomId = ROOM, claims = {}) =>
-    jwt.sign({ roomId, uid: ME, role, ...claims }, SECRET, { algorithm: 'HS256' });
+  const tokenFor = (role, roomId = ROOM) =>
+    jwt.sign({ roomId, uid: ME, role }, SECRET, { algorithm: 'HS256' });
 
-  const send = (method, path, role, roomId, claims) =>
+  const send = (method, path, role, roomId) =>
     fetch(`${base}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${tokenFor(role, roomId, claims)}` },
+      headers: { Authorization: `Bearer ${tokenFor(role, roomId)}` },
     });
 
   const STREAM_ROUTES = [
@@ -259,27 +250,17 @@ describe('routes', () => {
     ['DELETE', `/api/room/${ROOM}/external-stream/cam-1`],
   ];
 
-  it.each(STREAM_ROUTES)('%s %s is for hosts', async (method, path) => {
-    const host = await send(method, path, 'admin', ROOM, { externalStreams: true });
-    const participant = await send(method, path, 'publisher');
-
-    expect(host.status).toBe(200);
-    expect(participant.status).toBe(403);
-  });
-
-  it('lets a host without the claim remove an external stream, but not list or add one', async () => {
-    const statuses = [];
-    for (const [method, path] of STREAM_ROUTES) {
-      statuses.push((await send(method, path, 'admin')).status);
+  it.each(STREAM_ROUTES)('%s %s is for participants', async (method, path) => {
+    for (const role of ['admin', 'moderator', 'publisher']) {
+      expect((await send(method, path, role)).status).toBe(200);
     }
-
-    expect(statuses).toEqual([403, 403, 200]);
+    for (const role of ['guest', 'subscriber']) {
+      expect((await send(method, path, role)).status).toBe(403);
+    }
   });
 
-  it("refuses a host of another room this room's external streams", async () => {
-    const res = await send('POST', `/api/room/${ROOM}/external-stream/cam-1`, 'admin', 'other', {
-      externalStreams: true,
-    });
+  it("refuses someone from another room this room's external streams", async () => {
+    const res = await send('POST', `/api/room/${ROOM}/external-stream/cam-1`, 'admin', 'other');
 
     expect(res.status).toBe(403);
     expect(red5.addExternalStream).not.toHaveBeenCalled();
@@ -288,9 +269,9 @@ describe('routes', () => {
   it('applies the recording rules through the route', async () => {
     const path = `/api/room/${ROOM}/startRecording`;
 
-    expect((await send('POST', `${path}?serverRecording=true`, 'publisher')).status).toBe(403);
-    expect((await send('POST', `${path}?serverRecording=false`, 'publisher')).status).toBe(200);
-    expect((await send('POST', `${path}?serverRecording=true`, 'admin')).status).toBe(200);
+    expect((await send('POST', `${path}?serverRecording=true`, 'guest')).status).toBe(403);
+    expect((await send('POST', `${path}?serverRecording=false`, 'guest')).status).toBe(200);
+    expect((await send('POST', `${path}?serverRecording=true`, 'publisher')).status).toBe(200);
   });
 
   it('applies the caption rules through the route', async () => {

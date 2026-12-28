@@ -33,15 +33,15 @@ Room calls need `Authorization: Bearer <conference token>`, the token `POST /api
 checks its signature with the deployment's conference secret, so it needs `CONFERENCE_MASTER_KEY` and
 `CONFERENCE_MASTER_SECRET` (without them these calls answer 503).
 
-| Endpoint                                                                                                                                                                         | Token needed                                                                               |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `GET /api/room/{room}/user/{user}/isJoined`, `POST .../local-recording`                                                                                                          | For that room                                                                              |
-| `GET .../transcriptions`                                                                                                                                                         | For that room, and its user must be in the room now                                        |
-| `POST .../startRecording`, `.../stopRecording`                                                                                                                                   | For that room; with role `admin` unless `serverRecording=false` (on-device recording only) |
-| `POST .../user/{user}/start-transcription`, `.../stop-transcription`                                                                                                             | For that room, as that user or with role `admin`                                           |
-| `DELETE /api/room/{room}/external-stream/{stream}`, `POST .../user/{user}/block`, `.../unblock`                                                                                  | For that room, with role `admin`                                                           |
-| `GET /api/external-streams` (any room), `POST /api/room/{room}/external-stream/{stream}`                                                                                         | With role `admin`, from a sign-in listed in `MEETINGS_HOST_EMAILS`                         |
-| `GET /api/config`, `POST /api/generate-token`, `POST /api/rooms`, `GET /api/room/{room}/users`, `GET /api/check-node-group-availability`, `GET /health`, `GET /api/health-check` | None                                                                                       |
+| Endpoint                                                                                                                                                                         | Token needed                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/room/{room}/user/{user}/isJoined`, `POST .../local-recording`                                                                                                          | For that room                                                                                                          |
+| `GET .../transcriptions`                                                                                                                                                         | For that room, and its user must be in the room now                                                                    |
+| `POST .../startRecording`, `.../stopRecording`                                                                                                                                   | For that room; with role `publisher`, `moderator` or `admin` unless `serverRecording=false` (on-device recording only) |
+| `POST .../user/{user}/start-transcription`, `.../stop-transcription`                                                                                                             | For that room, as that user or with role `admin`                                                                       |
+| `POST .../user/{user}/block`, `.../unblock`                                                                                                                                      | For that room, with role `admin`                                                                                       |
+| `GET /api/external-streams` (any room), `POST` / `DELETE /api/room/{room}/external-stream/{stream}`                                                                              | With role `publisher`, `moderator` or `admin`                                                                          |
+| `GET /api/config`, `POST /api/generate-token`, `POST /api/rooms`, `GET /api/room/{room}/users`, `GET /api/check-node-group-availability`, `GET /health`, `GET /api/health-check` | None                                                                                                                   |
 
 Without a token the answer is 401, with a token for another room or the wrong role 403. Recording calls pass on only
 `recordParticipantStreams`, `recordingType`, `serverRecording` and `localRecording`; failed Conference API calls answer
@@ -52,9 +52,14 @@ room.
 ## Roles and hosts
 
 `POST /api/generate-token` takes `userId`, `roomId` (1-128 characters each), `role`, `expirationMinutes` (capped at 300) and optionally `hostKey`, and returns `{ "token": "...", "role": "..." }`. The `role` asked for is a request; the
-service decides:
+service decides.
 
-1. With Google sign-in on (`VITE_ENABLE_GOOGLE_AUTH`), a caller without a valid Google ID token in
+Without Google sign-in (`VITE_ENABLE_GOOGLE_AUTH` not `true`) everyone gets `publisher`, whatever they ask for and even
+with a host key. Nobody hosts, so nobody can block people.
+
+With Google sign-in on:
+
+1. A caller without a valid Google ID token in
    `Authorization: Bearer ...` gets `guest`. The service checks the token's signature against Google's certificates
    and its audience against `VITE_GOOGLE_CLIENT_ID`; an invalid or expired one answers 401.
 2. `guest` and `subscriber` are granted as asked.
@@ -68,9 +73,8 @@ service decides:
      token).
 4. Anyone else gets `publisher`.
 
-External streams belong to the whole deployment, and anyone can create a room and host it. So only hosts signed in with
-an email in `MEETINGS_HOST_EMAILS` may list and add them; their token carries an `externalStreams` claim. Without Google
-sign-in nobody can. Any host may still remove one from their room.
+Publishers, moderators and admins may record on the server and use external streams; guests and observers may not. The
+external streams belong to the whole deployment, so anyone who can join a room as a publisher can list them all.
 
 Transcripts are for people in the room: the service asks Red5 whether the token's user is there now.
 
@@ -133,7 +137,7 @@ GRANT ALL ON truetime_meetings.* TO 'truetime_studio'@'%';
 - `MEETINGS_TRUST_PROXY` - Behind a proxy, the number of hops (e.g. `1`) or the proxy addresses (e.g. `10.0.0.0/8`)
   to trust for the client IP. Unset, the client IP is the address that connected, so every user behind the
   proxy shares one rate limit
-- `MEETINGS_HOST_EMAILS` - With Google sign-in on, who hosts every room and may use external streams: emails and `@domain` entries,
+- `MEETINGS_HOST_EMAILS` - With Google sign-in on, who hosts every room: emails and `@domain` entries,
   comma-separated (e.g. `alex@example.com,@red5.net`)
 - `VITE_*` - Starting values for the app's settings, used only when the config is first created (see
   [Configuration](../docs/configuration.md#settings))

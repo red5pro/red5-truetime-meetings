@@ -66,8 +66,8 @@ A token in the meeting link (`?token=...`) is always used when present.
 | `VITE_GOOGLE_CLIENT_ID`        | _(empty)_ | Google OAuth client ID, needed when Google sign-in is on              |
 
 Each flag must be the string `"true"` to turn the feature on. Features that are off show as greyed-out buttons.
-Recording, captions and external streams also have to be available on your Red5 deployment. With the config service,
-external streams also need Google sign-in: only hosts listed in its `MEETINGS_HOST_EMAILS` can list and add them.
+Recording, captions and external streams also have to be available on your Red5 deployment. Guests and
+observers can't use server recording or external streams.
 
 ### Camera, audio and effects
 
@@ -130,7 +130,8 @@ These go on a meeting link, e.g. `https://meet.example.com/meetings/team-sync?ro
 | `playOnly` | `true`              | Watch and listen without publishing                                                |
 
 The config service decides the role (see
-[Roles and hosts](../config-service/README.md#roles-and-hosts)): `?role=admin` no longer makes anyone a host. With
+[Roles and hosts](../config-service/README.md#roles-and-hosts)): `?role=admin` no longer makes anyone a host.
+Without Google sign-in everyone joins as a publisher: `role` and `host` have no effect, and nobody hosts. With
 Google sign-in on, people who aren't signed in always get the `guest` role, and people whose email is in
 `MEETINGS_HOST_EMAILS` host every room. The link under **Meeting details** leaves the host key out; hosts get a
 separate **Copy host link**.

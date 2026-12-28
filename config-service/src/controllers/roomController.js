@@ -1,4 +1,5 @@
 import red5Service from '../services/red5Service.js';
+import { PARTICIPANT_ROLES } from '../middleware/conferenceTokenMiddleware.js';
 
 // The recording parameters the app sends; nothing else is passed on to the Conference API
 const RECORDING_PARAMS = [
@@ -29,6 +30,7 @@ const publicUser = ({ uid, metaData, joinTime, audioEnabled, videoEnabled }) => 
 });
 
 const isHost = (req) => req.conference?.role === 'admin';
+const isParticipant = (req) => PARTICIPANT_ROLES.includes(req.conference?.role);
 
 // Recording without serverRecording=false records on the server
 const wantsServerRecording = (req) => req.query?.serverRecording !== 'false';
@@ -131,8 +133,8 @@ class RoomController {
         return res.status(400).json({ error: 'roomName is required' });
       }
 
-      if (wantsServerRecording(req) && !isHost(req)) {
-        return res.status(403).json({ error: 'Only a host can record on the server' });
+      if (wantsServerRecording(req) && !isParticipant(req)) {
+        return res.status(403).json({ error: 'Guests and observers cannot record on the server' });
       }
 
       const red5Client = await red5Service.getClient();
@@ -150,8 +152,8 @@ class RoomController {
         return res.status(400).json({ error: 'roomName is required' });
       }
 
-      if (wantsServerRecording(req) && !isHost(req)) {
-        return res.status(403).json({ error: 'Only a host can record on the server' });
+      if (wantsServerRecording(req) && !isParticipant(req)) {
+        return res.status(403).json({ error: 'Guests and observers cannot record on the server' });
       }
 
       const red5Client = await red5Service.getClient();

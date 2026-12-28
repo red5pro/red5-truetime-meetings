@@ -22,12 +22,11 @@ import ExternalStreamsDrawer from '../../Components/ExternalStreamsDrawer.tsx';
 
 // Master hook
 import { useConference } from '../../hooks/useConference.ts';
-import { USER_ROLES } from '../../constants/userRoles.ts';
+import { isParticipantRole } from '../../constants/userRoles.ts';
 
 // Utils
 import { setupPeerConnectionConfig } from '../../utils/utils.tsx';
 import { saveDesiredTileCount } from '../../utils/conferenceConfig.ts';
-import { canUseExternalStreams } from '../../utils/tokenUtils.ts';
 import log from 'loglevel';
 import { sharedVariables } from '../../constants/config.ts';
 
@@ -383,8 +382,8 @@ function Red5(props: Red5Props) {
               handleStopScreenShare={conference.features.screenShare.handleStopScreenShare}
               // Recording
               isRecordingActive={conference.features.recording.isRecordingActive}
-              isHost={conference.ui.role === USER_ROLES.ADMIN}
-              canUseExternalStreams={canUseExternalStreams(conference.ui.token, conference.ui.role)}
+              canRecordOnServer={isParticipantRole(conference.ui.role)}
+              canUseExternalStreams={isParticipantRole(conference.ui.role)}
               didIStartServerRecording={conference.features.recording.didIStartServerRecording}
               startRecord={(
                 recordSeparately?: boolean,

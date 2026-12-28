@@ -67,18 +67,27 @@ const generate = async (body, bearer) => {
 };
 
 describe('grantedRole', () => {
-  const nobody = { mustBeGuest: false, hostRole: null };
+  const nobody = { googleEnabled: true, mustBeGuest: false, hostRole: null };
+
+  it('makes everyone a publisher without Google sign-in, whatever they ask for or prove', () => {
+    for (const requested of ['admin', 'moderator', 'publisher', 'subscriber', 'guest']) {
+      const caller = { googleEnabled: false, mustBeGuest: false, hostRole: 'admin' };
+      expect(grantedRole(requested, caller)).toBe('publisher');
+    }
+  });
 
   it('makes everyone a guest who must sign in first', () => {
     for (const requested of ['admin', 'moderator', 'publisher', 'subscriber', 'guest']) {
-      expect(grantedRole(requested, { mustBeGuest: true, hostRole: 'admin' })).toBe('guest');
+      expect(grantedRole(requested, { ...nobody, mustBeGuest: true, hostRole: 'admin' })).toBe(
+        'guest',
+      );
     }
   });
 
   it('grants the lower roles as asked', () => {
     expect(grantedRole('guest', nobody)).toBe('guest');
     expect(grantedRole('subscriber', nobody)).toBe('subscriber');
-    expect(grantedRole('subscriber', { mustBeGuest: false, hostRole: 'admin' })).toBe('subscriber');
+    expect(grantedRole('subscriber', { ...nobody, hostRole: 'admin' })).toBe('subscriber');
   });
 
   it('makes a caller without proof a publisher, whatever they ask for', () => {
@@ -88,14 +97,14 @@ describe('grantedRole', () => {
   });
 
   it('gives a proven host their host role, or moderator when they ask for it', () => {
-    const host = { mustBeGuest: false, hostRole: 'admin' };
+    const host = { ...nobody, hostRole: 'admin' };
     expect(grantedRole('admin', host)).toBe('admin');
     expect(grantedRole('publisher', host)).toBe('admin');
     expect(grantedRole('moderator', host)).toBe('moderator');
   });
 
   it('never raises a moderator to admin', () => {
-    expect(grantedRole('admin', { mustBeGuest: false, hostRole: 'moderator' })).toBe('moderator');
+    expect(grantedRole('admin', { ...nobody, hostRole: 'moderator' })).toBe('moderator');
   });
 });
 
@@ -121,37 +130,20 @@ describe('generateToken', () => {
       expect(res.body).toEqual({ success: true, token: 'signed-token', role: 'publisher' });
     });
 
-    it('makes the holder of the room host key an admin', async () => {
-      const { role } = await generate({ role: 'publisher', hostKey: hostKeyFor(SECRET, ROOM) });
+    it.each(['admin', 'moderator', 'publisher', 'subscriber', 'guest'])(
+      'makes a request for %s with a host key a publisher',
+      async (role) => {
+        const granted = await generate({ role, hostKey: hostKeyFor(SECRET, ROOM) });
 
-      expect(role).toBe('admin');
-    });
+        expect(granted.role).toBe('publisher');
+        expect(granted.res.body.role).toBe('publisher');
+      },
+    );
 
-    it('ignores a host key for another room', async () => {
-      const { role } = await generate({
-        role: 'admin',
-        hostKey: hostKeyFor(SECRET, 'other-room'),
-      });
-
-      expect(role).toBe('publisher');
-    });
-
-    it('keeps the role of a conference token for the same room (screen share)', async () => {
+    it('makes a host renewing an older admin token a publisher', async () => {
       const { role } = await generate({ role: 'admin' }, conferenceToken({ role: 'admin' }));
 
-      expect(role).toBe('admin');
-    });
-
-    it('ignores a conference token for another room, or signed with another secret', async () => {
-      const otherRoom = await generate(
-        { role: 'admin' },
-        conferenceToken({ roomId: 'other-room' }),
-      );
-      getConferenceToken.mockClear();
-      const forged = await generate({ role: 'admin' }, conferenceToken({ secret: 'guessed' }));
-
-      expect(otherRoom.role).toBe('publisher');
-      expect(forged.role).toBe('publisher');
+      expect(role).toBe('publisher');
     });
 
     it('does not consult Google', async () => {
@@ -219,6 +211,27 @@ describe('generateToken', () => {
       );
 
       expect(role).toBe('admin');
+    });
+
+    it('ignores a host key for another room', async () => {
+      vi.mocked(verifyGoogleIdToken).mockResolvedValue({ email: 'sam@example.com' });
+
+      const { role } = await generate(
+        { role: 'admin', hostKey: hostKeyFor(SECRET, 'other-room') },
+        'google-id-token',
+      );
+
+      expect(role).toBe('publisher');
+    });
+
+    it('refuses a conference token for another room, or signed with another secret', async () => {
+      vi.mocked(verifyGoogleIdToken).mockResolvedValue(null);
+      const otherRoom = await generate({}, conferenceToken({ roomId: 'other-room' }));
+      const forged = await generate({}, conferenceToken({ secret: 'guessed' }));
+
+      expect(otherRoom.res.statusCode).toBe(401);
+      expect(forged.res.statusCode).toBe(401);
+      expect(getConferenceToken).not.toHaveBeenCalled();
     });
 
     it('answers 401 for an invalid or expired Google ID token', async () => {
@@ -299,39 +312,6 @@ describe('generateToken', () => {
     });
   });
 
-  describe('the external streams claim', () => {
-    const claims = () => getConferenceToken.mock.calls.at(-1)[4];
-
-    it('goes to a host in MEETINGS_HOST_EMAILS, and stays when they renew', async () => {
-      config.VITE_ENABLE_GOOGLE_AUTH = 'true';
-      process.env.MEETINGS_HOST_EMAILS = '@red5.net';
-      vi.mocked(verifyGoogleIdToken).mockResolvedValue({
-        email: 'kim@red5.net',
-        email_verified: true,
-      });
-      await generate({}, 'google-id-token');
-      expect(claims()).toEqual({ externalStreams: true });
-
-      const own = { roomId: ROOM, uid: 'Alex_abc123', role: 'admin', externalStreams: true };
-      await generate({}, jwt.sign(own, SECRET));
-      expect(claims()).toEqual({ externalStreams: true });
-    });
-
-    it('does not go to a host with only a host key', async () => {
-      const { role } = await generate({ hostKey: hostKeyFor(SECRET, ROOM) });
-
-      expect(role).toBe('admin');
-      expect(claims()).toEqual({});
-    });
-
-    it('does not go with a lower role', async () => {
-      const own = { roomId: ROOM, uid: 'Alex_abc123', role: 'admin', externalStreams: true };
-      await generate({ role: 'subscriber' }, jwt.sign(own, SECRET));
-
-      expect(claims()).toEqual({});
-    });
-  });
-
   it('logs who got which token, but not the token', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     await generate({ role: 'admin' });
@@ -345,7 +325,7 @@ describe('generateToken', () => {
     it('trims ids before signing', async () => {
       await generate({ userId: '  Alex_abc123 ', roomId: ` ${ROOM} ` });
 
-      expect(getConferenceToken).toHaveBeenCalledWith('Alex_abc123', ROOM, 'publisher', 60, {});
+      expect(getConferenceToken).toHaveBeenCalledWith('Alex_abc123', ROOM, 'publisher', 60);
     });
 
     it.each([

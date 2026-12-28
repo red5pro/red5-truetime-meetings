@@ -72,8 +72,8 @@ export interface MeetingPageProps {
   isMobile: boolean;
   updateAudioOutput?: () => void;
   isRecordingActive?: boolean;
-  /** The user hosts the meeting */
-  isHost?: boolean;
+  /** The user may record on the server */
+  canRecordOnServer?: boolean;
   /** The user may list and add external streams */
   canUseExternalStreams?: boolean;
   didIStartServerRecording?: boolean;

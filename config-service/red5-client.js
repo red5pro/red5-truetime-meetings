@@ -122,10 +122,8 @@ class Red5Client {
     pubnubPublishKey,
     pubnubToken,
     expirationMinutes = 60,
-    claims = {},
   ) {
     const payload = {
-      ...claims,
       uid: uid,
       roomId: roomId,
       role: role,
@@ -206,16 +204,9 @@ class Red5Client {
    * @param {string} roomId - Room ID for the conference
    * @param {string} role - User role (e.g., 'admin', 'publisher', 'subscriber')
    * @param {number} expirationMinutes - Token expiration time in minutes (default: 60)
-   * @param {object} claims - Extra claims for this service's own checks
    * @returns {Promise<{token: string, userId: string, roomId: string, role: string, expiresAt: string}>}
    */
-  async getConferenceToken(
-    userId,
-    roomId,
-    role = 'publisher',
-    expirationMinutes = 60,
-    claims = {},
-  ) {
+  async getConferenceToken(userId, roomId, role = 'publisher', expirationMinutes = 60) {
     if (!userId || !roomId) {
       throw new Error('userId and roomId are required');
     }
@@ -242,7 +233,6 @@ class Red5Client {
         this.credentials.pubKey,
         pubnubToken, // Embed PubNub token
         expirationMinutes,
-        claims,
       );
 
       return conferenceToken;

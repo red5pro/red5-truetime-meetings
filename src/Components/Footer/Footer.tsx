@@ -128,8 +128,8 @@ interface FooterProps {
   externalStreamsDrawerOpen?: boolean;
   handleExternalStreamsDrawerOpen?: (open: boolean) => void;
   hideExternalStreams?: boolean;
-  /** The user hosts the meeting: server recording is for hosts */
-  isHost?: boolean;
+  /** The user may record on the server */
+  canRecordOnServer?: boolean;
   /** The user may list and add external streams */
   canUseExternalStreams?: boolean;
   onAddFakeParticipant?: () => void;
@@ -467,7 +467,7 @@ function Footer(props: FooterProps) {
                 //@ts-expect-error - callback param type mismatch with legacy types
                 updateOutgoingBitrate={(bitrate: number) => props?.updateOutgoingBitrate?.(bitrate)}
                 isRecordingActive={props?.isRecordingActive}
-                canRecordOnServer={props?.isHost}
+                canRecordOnServer={!!props?.canRecordOnServer}
                 startRecord={(
                   recordSeparately?: boolean,
                   serverRecording?: boolean,

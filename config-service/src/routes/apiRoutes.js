@@ -1,7 +1,10 @@
 import express from 'express';
 const router = express.Router();
 import authMiddleware from '../middleware/authMiddleware.js';
-import { requireConferenceToken } from '../middleware/conferenceTokenMiddleware.js';
+import {
+  PARTICIPANT_ROLES,
+  requireConferenceToken,
+} from '../middleware/conferenceTokenMiddleware.js';
 import configController from '../controllers/configController.js';
 import tokenController from '../controllers/tokenController.js';
 import roomController from '../controllers/roomController.js';
@@ -54,26 +57,26 @@ router.get(
   roomController.checkUserJoined.bind(roomController),
 );
 
-// External Stream Routes. The streams are the deployment's, not one room's, so listing and adding
-// them takes a host from MEETINGS_HOST_EMAILS. Any host may remove one from their room
+// External Stream Routes. Participants only, not guests or observers. The streams are the
+// deployment's, not one room's
 router.get(
   '/external-streams',
-  requireConferenceToken({ roles: ['admin'], externalStreams: true }),
+  requireConferenceToken({ roles: PARTICIPANT_ROLES }),
   roomController.getExternalStreams.bind(roomController),
 );
 router.post(
   '/room/:roomName/external-stream/:streamId',
-  requireConferenceToken({ roomParam: 'roomName', roles: ['admin'], externalStreams: true }),
+  requireConferenceToken({ roomParam: 'roomName', roles: PARTICIPANT_ROLES }),
   roomController.addExternalStream.bind(roomController),
 );
 router.delete(
   '/room/:roomName/external-stream/:streamId',
-  hostOf('roomName'),
+  requireConferenceToken({ roomParam: 'roomName', roles: PARTICIPANT_ROLES }),
   roomController.removeExternalStream.bind(roomController),
 );
 
 // Recording Routes. Anyone in the room may announce a local recording; recording on the server
-// takes a host (checked in the controller, from the serverRecording parameter)
+// is not for guests or observers (checked in the controller, from the serverRecording parameter)
 router.post(
   '/room/:roomName/startRecording',
   inRoom('roomName'),

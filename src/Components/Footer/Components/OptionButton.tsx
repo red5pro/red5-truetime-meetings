@@ -98,7 +98,7 @@ interface OptionButtonProps {
   glass?: boolean;
   isPlayOnly?: boolean;
   isRecordingActive?: boolean;
-  /** Only hosts may record on the server; others get on-device recording only */
+  /** Guests and observers may not record on the server; they get on-device recording only */
   canRecordOnServer?: boolean;
   effectsDrawerOpen?: boolean;
   devices?: DeviceList;
