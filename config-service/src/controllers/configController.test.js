@@ -178,4 +178,56 @@ describe('masked fields', () => {
     await controller.updateConfig({ body: { VITE_ENABLE_GOOGLE_AUTH: 'yes' } }, res);
     expect(res.statusCode).toBe(400);
   });
+
+  it('leaves out stored values that are not settings', async () => {
+    await fs.writeFile(
+      file,
+      JSON.stringify({ CONFERENCE_MASTER_SECRET: 'oops', VITE_CAMERA_RESOLUTION: '720p' }),
+    );
+    const res = respond();
+    await controller.getConfig({}, res);
+
+    expect(res.body).not.toHaveProperty('CONFERENCE_MASTER_SECRET');
+    expect(res.body.VITE_CAMERA_RESOLUTION).toBe('720p');
+  });
+
+  it.each(['updateConfig', 'replaceConfig'])('%s takes only an object of text', async (m) => {
+    const before = await stored();
+    for (const body of [undefined, null, [], 'text', { VITE_HOST: 42 }, { VITE_HOST: null }]) {
+      const res = respond();
+      await controller[m]({ body }, res);
+      expect(res.statusCode).toBe(400);
+    }
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each(['updateConfig', 'replaceConfig'])(
+    '%s keeps a config it cannot read, and logs none of it',
+    async (m) => {
+      const broken = 'real-secret {';
+      await fs.writeFile(file, broken);
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const res = respond();
+      await controller[m]({ body: { VITE_DEFAULT_THEME: 'blue' } }, res);
+      const lines = logged.mock.calls.flat().map(String).join(' ');
+      logged.mockRestore();
+
+      expect(res.statusCode).toBe(500);
+      expect(await fs.readFile(file, 'utf8')).toBe(broken);
+      expect(lines).not.toContain('real-');
+    },
+  );
+
+  it.each(['updateConfig', 'replaceConfig'])(
+    '%s creates a missing config, readable by the service only',
+    async (m) => {
+      await fs.rm(file);
+      const res = respond();
+      await controller[m]({ body: { VITE_DEFAULT_THEME: 'blue' } }, res);
+
+      expect(res.statusCode).toBe(200);
+      expect((await stored()).VITE_DEFAULT_THEME).toBe('blue');
+      expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
+    },
+  );
 });

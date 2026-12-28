@@ -1,5 +1,6 @@
 import configService from '../services/configService.js';
-import { applyDefaultTheme, validateConfig } from '../utils/validation.js';
+import { applyDefaultTheme, isSettings, validateConfig } from '../utils/validation.js';
+import { describeError } from '../utils/describeError.js';
 
 class ConfigController {
   async getConfig(req, res) {
@@ -12,10 +13,13 @@ class ConfigController {
   }
 
   async updateConfig(req, res) {
+    if (!isSettings(req.body)) {
+      return res.status(400).json({ error: 'The body must be an object of text values' });
+    }
     try {
       // Sanitize VITE_HOST and VITE_BACKEND_HOST
       if (req.body.VITE_HOST) {
-        req.body.VITE_HOST = req.body.VITE_HOST.replace(/^https?:\/\//, '');
+        req.body.VITE_HOST = req.body.VITE_HOST.replace(/^https?:\/\/|\/$/g, '');
       }
       if (req.body.VITE_BACKEND_HOST) {
         req.body.VITE_BACKEND_HOST = req.body.VITE_BACKEND_HOST.replace(/^https?:\/\//, '');
@@ -42,16 +46,19 @@ class ConfigController {
         config: configService.maskSensitiveFields(updatedConfig),
       });
     } catch (error) {
-      console.error('Error updating config:', error);
+      console.error('Error updating config:', describeError(error));
       res.status(500).json({ error: 'Failed to update configuration' });
     }
   }
 
   async replaceConfig(req, res) {
+    if (!isSettings(req.body)) {
+      return res.status(400).json({ error: 'The body must be an object of text values' });
+    }
     try {
       // Sanitize VITE_HOST and VITE_BACKEND_HOST
       if (req.body.VITE_HOST) {
-        req.body.VITE_HOST = req.body.VITE_HOST.replace(/^https?:\/\//, '');
+        req.body.VITE_HOST = req.body.VITE_HOST.replace(/^https?:\/\/|\/$/g, '');
       }
       if (req.body.VITE_BACKEND_HOST) {
         req.body.VITE_BACKEND_HOST = req.body.VITE_BACKEND_HOST.replace(/^https?:\/\//, '');
@@ -78,7 +85,7 @@ class ConfigController {
         config: configService.maskSensitiveFields(newConfig),
       });
     } catch (error) {
-      console.error('Error replacing config:', error);
+      console.error('Error replacing config:', describeError(error));
       res.status(500).json({ error: 'Failed to replace configuration' });
     }
   }

@@ -26,7 +26,7 @@ interface ConferenceClient {
 }
 
 interface PostData {
-  (url: string, data: any): Promise<TokenResponse>;
+  (url: string, data: any, options?: { headers?: Record<string, string> }): Promise<TokenResponse>;
 }
 
 interface UseScreenShareReturn {
@@ -46,6 +46,7 @@ export const useScreenShare = (
   roomName: string,
   role: UserRole,
   displayMessage: (message: string) => void,
+  conferenceToken: string,
 ): UseScreenShareReturn => {
   const [isScreenShared, setIsScreenShared] = useState<boolean>(false);
   const [isStartingScreenShare, setIsStartingScreenShare] = useState<boolean>(false);
@@ -106,12 +107,17 @@ export const useScreenShare = (
           const backendConfig = getBackendConfig();
           if (backendConfig.shouldGenerateToken) {
             const url = `${backendConfig.host}${backendConfig.apiEndpoints.generateToken}`;
-            const result: TokenResponse = await postDataRef.current(url, {
-              userId: publishStreamIdRef.current + '-screenshare',
-              roomId: roomName,
-              role: role,
-              expirationMinutes: 120,
-            });
+            // The user's own conference token proves their role in the room
+            const result: TokenResponse = await postDataRef.current(
+              url,
+              {
+                userId: publishStreamIdRef.current + '-screenshare',
+                roomId: roomName,
+                role: role,
+                expirationMinutes: 120,
+              },
+              { headers: { Authorization: `Bearer ${conferenceToken}` } },
+            );
             token = result.token;
           } else {
             token = '';
@@ -141,7 +147,15 @@ export const useScreenShare = (
 
       startScreenShare();
     }
-  }, [isStartingScreenShare, roomName, role, conferenceClientRef, publishStreamIdRef, streamName]);
+  }, [
+    isStartingScreenShare,
+    roomName,
+    role,
+    conferenceClientRef,
+    publishStreamIdRef,
+    streamName,
+    conferenceToken,
+  ]);
 
   return {
     isScreenShared,

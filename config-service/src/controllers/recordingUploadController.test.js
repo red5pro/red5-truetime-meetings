@@ -1,4 +1,6 @@
+import http from 'node:http';
 import { Readable } from 'node:stream';
+import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import configService from '../services/configService.js';
 import controller from './recordingUploadController.js';
@@ -141,5 +143,58 @@ describe('local recording upload', () => {
     await controller.uploadLocalRecording(request(), res);
 
     expect(res.statusCode).toBe(502);
+  });
+
+  it('logs a failed upload without the AWS key in the error', async () => {
+    const error = Object.assign(new Error('The key AKIA-test is unknown'), {
+      name: 'InvalidAccessKeyId',
+      AWSAccessKeyId: 'AKIA-test',
+      $metadata: { httpStatusCode: 403 },
+    });
+    vi.spyOn(controller, 'createUpload').mockReturnValue({ done: () => Promise.reject(error) });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await controller.uploadLocalRecording(request({ room: 'log-test' }), respond());
+
+    expect(logged.mock.calls).toEqual([
+      ['Failed to upload local recording:', 'InvalidAccessKeyId HTTP 403'],
+    ]);
+  });
+
+  it('ends the upload when the browser drops the connection', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let started;
+    const receiving = new Promise((resolve) => (started = resolve));
+    let ended;
+    const uploadEnded = new Promise((resolve) => (ended = resolve));
+    vi.spyOn(controller, 'createUpload').mockImplementation((_config, params) => ({
+      done: async () => {
+        try {
+          for await (const chunk of params.Body) started(chunk);
+          ended('complete');
+        } catch (error) {
+          ended('failed');
+          throw error;
+        }
+      },
+    }));
+    const app = express();
+    app.post('/:roomName', (req, res) => {
+      req.conference = { roomId: req.params.roomName, uid: 'Alex_abc123', role: 'publisher' };
+      return controller.uploadLocalRecording(req, res);
+    });
+    const server = app.listen(0);
+    try {
+      const { port } = server.address();
+      const req = http.request({ port, method: 'POST', path: '/drop-test' });
+      req.on('error', () => {});
+      req.write('half of the zip');
+      await receiving;
+      req.destroy();
+
+      expect(await uploadEnded).toBe('failed');
+    } finally {
+      server.close();
+    }
   });
 });

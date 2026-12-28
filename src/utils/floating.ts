@@ -28,6 +28,16 @@ interface FloatingOptions {
   size?: number | [number, number];
 }
 
+/** Text made safe to put in `content`, which is set as HTML. Use it for anything another user sent. */
+export function escapeHtml(text: unknown): string {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const STYLE_ID = 'floating-style';
 const ANIMATION_KEYFRAMES = 201;
 

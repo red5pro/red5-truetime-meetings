@@ -1,6 +1,9 @@
 import jwt from 'jsonwebtoken';
 import red5Service from '../services/red5Service.js';
 
+// Those who take part in a meeting. Guests may still be waiting to be let in; subscribers only watch
+export const PARTICIPANT_ROLES = ['admin', 'moderator', 'publisher'];
+
 /** The bearer token on the request, or '' */
 export const bearerToken = (req) => {
   const header = req.headers.authorization || '';

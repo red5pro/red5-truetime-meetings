@@ -27,8 +27,8 @@ If you want to build your own meeting app, read the SDK's documentation, then us
 
 1. **Create the client** with the Red5 host, node group, ICE servers and feature options
    (`getConferenceClientConfig`).
-2. **Get a token** for the user, room and role from the backend (`POST /api/generate-token`), unless the link
-   already has one.
+2. **Get a token** for the user and room from the backend (`POST /api/generate-token`), unless the link already has
+   one. The backend decides the role and returns it with the token; the app joins with that role.
 3. **Join** the room with the local media stream. On `USER_PUBLISHED` the app subscribes to everyone already there.
 4. **React to events**: `NEW_PARTICIPANT` → subscribe; `SUBSCRIBE_SUCCESS` → attach the `mediaStream` to a video
    tile; `PARTICIPANT_MEDIA_UPDATE` → show mic and camera state; `PARTICIPANT_DISCONNECTED` → remove the tile;

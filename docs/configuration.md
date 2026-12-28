@@ -66,7 +66,8 @@ A token in the meeting link (`?token=...`) is always used when present.
 | `VITE_GOOGLE_CLIENT_ID`        | _(empty)_ | Google OAuth client ID, needed when Google sign-in is on              |
 
 Each flag must be the string `"true"` to turn the feature on. Features that are off show as greyed-out buttons.
-Recording, captions and external streams also have to be available on your Red5 deployment.
+Recording, captions and external streams also have to be available on your Red5 deployment. Guests and
+observers can't use server recording or external streams.
 
 ### Camera, audio and effects
 
@@ -102,7 +103,8 @@ token for that room and stores the file in the bucket as
 `recordings/live/streams/localrecording_<room>_<time>_<user>.zip`. The keys stay on the config service: its API
 returns them only as `***`, which tells the app that uploads are set up.
 
-The config service accepts recordings up to 2 GB; change the limit with `MEETINGS_MAX_RECORDING_UPLOAD_MB`. Give the
+The config service accepts recordings up to 2 GB; change the limit with `MEETINGS_MAX_RECORDING_UPLOAD_MB`. Each user may
+upload 5 recordings an hour and each room 20 (`MEETINGS_RECORDING_UPLOADS_PER_USER`, `MEETINGS_RECORDING_UPLOADS_PER_ROOM`). Give the
 key permission to write to that one bucket only (`s3:PutObject` and the multipart upload actions).
 
 `npm run build` stops with an error if `VITE_AWS_ACCESS_KEY` or `VITE_AWS_SECRET_ACCESS_KEY` is set in the app's
@@ -118,15 +120,22 @@ warns instead.
 
 ## URL parameters
 
-These go on a meeting link, e.g. `https://meet.example.com/meetings/team-sync?role=admin`:
+These go on a meeting link, e.g. `https://meet.example.com/meetings/team-sync?role=observer`:
 
-| Parameter  | Values                                    | What it does                                                                               |
-| ---------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `role`     | `admin`, `moderator`, `guest`, `observer` | Role in the room. Unset joins as a publisher. `admin` is the host; `observer` watches only |
-| `token`    | a conference token                        | Joins with this token instead of requesting one                                            |
-| `playOnly` | `true`                                    | Watch and listen without publishing                                                        |
+| Parameter  | Values              | What it does                                                                       |
+| ---------- | ------------------- | ---------------------------------------------------------------------------------- |
+| `role`     | `guest`, `observer` | Joins with a lower role. Unset joins as a publisher; `observer` watches only       |
+| `host`     | a host key          | Joins as the host. **New meeting** adds it; anyone with the link can host          |
+| `token`    | a conference token  | Joins with this token instead of requesting one. Left out of **Copy joining info** |
+| `playOnly` | `true`              | Watch and listen without publishing                                                |
 
-When Google sign-in is on, people who join as guests always get the `guest` role.
+The config service decides the role (see
+[Roles and hosts](../config-service/README.md#roles-and-hosts)): `?role=admin` no longer makes anyone a host.
+Without Google sign-in everyone joins as a publisher: `role` and `host` have no effect, nobody hosts, and the
+app offers no host links. With
+Google sign-in on, people who aren't signed in always get the `guest` role, and people whose email is in
+`MEETINGS_HOST_EMAILS` host every room. The link under **Meeting details** leaves the host key out; hosts get a
+separate **Copy host link**.
 
 ## Config service settings
 

@@ -14,7 +14,9 @@ class HealthController {
 
       const host = config.VITE_HOST ?? red5Client.credentials.streamManagerHost;
 
-      const response = await fetch(`https://${host}/as/v1/proxy/whip/live/test`);
+      const response = await fetch(`https://${host}/as/v1/proxy/whip/live/test`, {
+        signal: AbortSignal.timeout(10_000),
+      });
 
       if (response.status === 404 || response.status === 500) {
         const data = await response.json().catch(() => ({}));

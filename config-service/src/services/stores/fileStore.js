@@ -1,7 +1,10 @@
 import fs from 'fs/promises';
 import path from 'path';
 
-/** The config as a JSON file (the default when no database is configured). */
+/**
+ * The config as a JSON file (the default when no database is configured). It holds the AWS keys, so
+ * a new file is readable by the service's user only.
+ */
 export function createFileStore(file) {
   return {
     kind: 'file',
@@ -15,7 +18,7 @@ export function createFileStore(file) {
       } catch {
         console.log('Creating initial config file from environment variables...');
         await fs.mkdir(path.dirname(file), { recursive: true });
-        await fs.writeFile(file, JSON.stringify(await seed(), null, 2));
+        await fs.writeFile(file, JSON.stringify(await seed(), null, 2), { mode: 0o600 });
         console.log('Config file created successfully');
       }
     },
@@ -25,7 +28,7 @@ export function createFileStore(file) {
     },
 
     async save(config) {
-      await fs.writeFile(file, JSON.stringify(config, null, 2));
+      await fs.writeFile(file, JSON.stringify(config, null, 2), { mode: 0o600 });
     },
 
     async close() {},

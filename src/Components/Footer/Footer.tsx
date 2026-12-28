@@ -128,6 +128,10 @@ interface FooterProps {
   externalStreamsDrawerOpen?: boolean;
   handleExternalStreamsDrawerOpen?: (open: boolean) => void;
   hideExternalStreams?: boolean;
+  /** The user may record on the server */
+  canRecordOnServer?: boolean;
+  /** The user may list and add external streams */
+  canUseExternalStreams?: boolean;
   onAddFakeParticipant?: () => void;
   onRemoveFakeParticipant?: () => void;
   /** Tile ids of who is talking; ours is `streamName`. */
@@ -463,6 +467,7 @@ function Footer(props: FooterProps) {
                 //@ts-expect-error - callback param type mismatch with legacy types
                 updateOutgoingBitrate={(bitrate: number) => props?.updateOutgoingBitrate?.(bitrate)}
                 isRecordingActive={props?.isRecordingActive}
+                canRecordOnServer={!!props?.canRecordOnServer}
                 startRecord={(
                   recordSeparately?: boolean,
                   serverRecording?: boolean,
@@ -560,6 +565,7 @@ function Footer(props: FooterProps) {
                 externalStreamsDrawerOpen={props?.externalStreamsDrawerOpen}
                 handleExternalStreamsDrawerOpen={props?.handleExternalStreamsDrawerOpen}
                 hideExternalStreams={!isExternalStreamsEnabled}
+                canUseExternalStreams={!!props?.canUseExternalStreams}
               />
             )}
 
@@ -577,10 +583,12 @@ function Footer(props: FooterProps) {
             infoDrawerOpen={props?.infoDrawerOpen}
             handleInfoDrawerOpen={props?.handleInfoDrawerOpen}
           />
-          <ExternalStreamsButton
-            open={props?.externalStreamsDrawerOpen}
-            onClick={props?.handleExternalStreamsDrawerOpen}
-          />
+          {props?.canUseExternalStreams && (
+            <ExternalStreamsButton
+              open={props?.externalStreamsDrawerOpen}
+              onClick={props?.handleExternalStreamsDrawerOpen}
+            />
+          )}
           {(props?.isLocalRecordingActive || !isNull(props?.localRecordingStatus)) && (
             <LocalRecordingButton
               open={props?.localRecordingDrawerOpen}

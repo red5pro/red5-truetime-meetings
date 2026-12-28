@@ -14,8 +14,18 @@
     />
     <meta content="TrueTime Meeting™ By Red5" name="title" />
     <title>TrueTime Meeting™</title>
-    <script src="https://jan-ivar.github.io/polyfills/mediastreamtrackprocessor.js"></script>
-    <script src="https://jan-ivar.github.io/polyfills/mediastreamtrackgenerator.js"></script>
+    <!-- Third-party polyfills, pinned: the browser runs them only while they match these hashes.
+         If upstream changes a file it stops loading; review the new version, then update its hash. -->
+    <script
+      src="https://jan-ivar.github.io/polyfills/mediastreamtrackprocessor.js"
+      integrity="sha384-aNQleSTsGC+FgEmcGuYcbzWnCqNPtoOCVd6TuF14d6W4kY09AinRy0vsCDX/NF3x"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://jan-ivar.github.io/polyfills/mediastreamtrackgenerator.js"
+      integrity="sha384-afYZHieyvsr5jRdu4TxlYCCfEfF0MxFyaqgsYRz69Eh19WgxH2AyOqWxnbzr0KXc"
+      crossorigin="anonymous"
+    ></script>
   </head>
   <body>
     <div id="root"></div>

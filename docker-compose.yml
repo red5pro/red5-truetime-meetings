@@ -10,14 +10,23 @@ services:
     environment:
       - PORT=3001
       - CONFIG_FILE=/data/config.json
-      # IMPORTANT: Set a strong admin token in production!
-      - MEETINGS_CONFIG_ADMIN_TOKEN=${MEETINGS_CONFIG_ADMIN_TOKEN:-default-admin-token-change-me}
+      # Required for config updates (POST/PUT /api/config); they are refused while it is unset
+      - MEETINGS_CONFIG_ADMIN_TOKEN=${MEETINGS_CONFIG_ADMIN_TOKEN:-}
       # Conference master key and secret of the Red5 Cloud deployment. Needed for room tokens,
       # recording, captions, external streams and moderation. Never sent to the browser.
       - CONFERENCE_MASTER_KEY=${CONFERENCE_MASTER_KEY:-}
       - CONFERENCE_MASTER_SECRET=${CONFERENCE_MASTER_SECRET:-}
       # Largest local recording the service uploads to S3 for a browser, in MB
       - MEETINGS_MAX_RECORDING_UPLOAD_MB=${MEETINGS_MAX_RECORDING_UPLOAD_MB:-2048}
+      # Local recordings a user, and a room, may upload per hour
+      - MEETINGS_RECORDING_UPLOADS_PER_USER=${MEETINGS_RECORDING_UPLOADS_PER_USER:-5}
+      - MEETINGS_RECORDING_UPLOADS_PER_ROOM=${MEETINGS_RECORDING_UPLOADS_PER_ROOM:-20}
+      # With Google sign-in on, who hosts every room: emails and @domain entries, comma-separated
+      - MEETINGS_HOST_EMAILS=${MEETINGS_HOST_EMAILS:-}
+      # Websites allowed to call the service from a browser, comma-separated (e.g. https://meet.example.com)
+      - MEETINGS_ALLOWED_ORIGINS=${MEETINGS_ALLOWED_ORIGINS:-}
+      # Behind a proxy: hops (e.g. 1) or proxy addresses to trust for the client IP
+      - MEETINGS_TRUST_PROXY=${MEETINGS_TRUST_PROXY:-}
       # Optional: keep the config in MySQL (e.g. TrueTime Studio's server, in its own schema)
       # instead of /data/config.json. Leave MEETINGS_DB_HOST empty to use the file.
       - MEETINGS_DB_HOST=${MEETINGS_DB_HOST:-}
@@ -63,6 +72,7 @@ services:
     volumes:
       - ./dist:/usr/share/nginx/html
       - ./nginx.conf:/etc/nginx/conf.d/default.conf
+      - ./nginx-security-headers.conf:/etc/nginx/snippets/security-headers.conf
     depends_on:
       - config-service
     restart: unless-stopped

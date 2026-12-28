@@ -52,4 +52,40 @@ describe('InfoTab', () => {
     expect(writeText).toHaveBeenCalledWith('https://meet.example.com/room-1');
     expect(enqueueSnackbar).toHaveBeenCalledWith('Link copied', expect.anything());
   });
+
+  const renderTab = (hostLink?: string) => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() =>
+      root!.render(
+        <TrueTimeThemeProvider>
+          <InfoTab
+            meetingLink="https://meet.example.com/room-1"
+            hostLink={hostLink}
+            appVersion="1.2.0"
+            buildTime="2026-11-14"
+          />
+        </TrueTimeThemeProvider>,
+      ),
+    );
+  };
+
+  it('offers no host link to someone who joined without one', () => {
+    renderTab();
+
+    expect(container.querySelector('#copy-host-link-button')).toBeNull();
+  });
+
+  it('copies the host link separately, with a warning', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderTab('https://meet.example.com/room-1?host=k3y');
+
+    expect(container.textContent).toContain('Anyone with the host link can host this meeting');
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('#copy-host-link-button')!.click(),
+    );
+    expect(writeText).toHaveBeenCalledWith('https://meet.example.com/room-1?host=k3y');
+  });
 });
