@@ -13,6 +13,11 @@ vi.mock('nanoid', () => ({ nanoid: () => 'abcd1234' }));
 vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }));
 const backend = { host: 'https://config.example.com', shouldGenerateToken: false };
 vi.mock('../../utils/conferenceConfig', () => ({ getBackendConfig: () => backend }));
+const runtimeConfig = { VITE_ENABLE_GOOGLE_AUTH: 'true' };
+vi.mock('../../utils/configStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/configStore')>()),
+  getRuntimeConfig: () => runtimeConfig,
+}));
 const makePostRequest = vi.fn();
 vi.mock('../../hooks/usePostRequest', () => ({
   makePostRequest: (...args: unknown[]) => makePostRequest(...args),
@@ -30,6 +35,7 @@ afterEach(() => {
   navigate.mockClear();
   makePostRequest.mockReset();
   backend.shouldGenerateToken = false;
+  runtimeConfig.VITE_ENABLE_GOOGLE_AUTH = 'true';
 });
 
 function render() {
@@ -72,6 +78,17 @@ describe('Home', () => {
     );
     expect(makePostRequest).toHaveBeenCalledWith('https://config.example.com/api/rooms', {});
     expect(navigate).toHaveBeenCalledWith('/r00m?host=k%2Fy');
+  });
+
+  it('leaves the host key out of a new meeting without Google sign-in', async () => {
+    runtimeConfig.VITE_ENABLE_GOOGLE_AUTH = 'false';
+    backend.shouldGenerateToken = true;
+    makePostRequest.mockResolvedValue({ roomId: 'r00m', hostKey: 'k/y' });
+    render();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('#create_meeting_button')!.click(),
+    );
+    expect(navigate).toHaveBeenCalledWith('/r00m');
   });
 
   it('joins once a room is typed, with the button or Enter', () => {

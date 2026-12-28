@@ -47,12 +47,13 @@ const InfoDrawer = React.memo<InfoDrawerProps>((props) => {
   const buildTime: string = getRuntimeConfig().VITE_BUILD_TIME || 'unknown';
 
   // Credentials stay out of the link people are invited with: a conference token (`token`) is one
-  // person's identity and role, and never shared; hosts copy the host key separately
+  // person's identity and role, and never shared; hosts copy the host key separately,
+  // when it works: only with Google sign-in on
   const currentUrl = new URL(window.location.href);
   currentUrl.searchParams.delete('token');
-  const hostLink: string | undefined = currentUrl.searchParams.has('host')
-    ? currentUrl.href
-    : undefined;
+  const canHost =
+    getRuntimeConfig().VITE_ENABLE_GOOGLE_AUTH === 'true' && currentUrl.searchParams.has('host');
+  const hostLink: string | undefined = canHost ? currentUrl.href : undefined;
   currentUrl.searchParams.delete('host');
   const meetingLink: string = currentUrl.href;
 

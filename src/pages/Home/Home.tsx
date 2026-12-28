@@ -22,7 +22,8 @@ function Home() {
   const logoUrl = getRuntimeConfig().VITE_LOGO_URL || Logo;
   const roomPath = roomPathFromInput(room);
 
-  // With the config service, it picks the room and returns its host key: the creator hosts it
+  // With the config service, it picks the room and returns its host key: the creator hosts it. The key
+  // only works with Google sign-in on, so without it the link leaves it out
   const handleNewMeeting = async () => {
     const backend = getBackendConfig();
     if (!backend.shouldGenerateToken) {
@@ -35,7 +36,10 @@ function Home() {
         `${backend.host}/api/rooms`,
         {},
       );
-      navigate(`/${encodeURIComponent(roomId)}?host=${encodeURIComponent(hostKey)}`);
+      const canHost = getRuntimeConfig().VITE_ENABLE_GOOGLE_AUTH === 'true';
+      navigate(
+        `/${encodeURIComponent(roomId)}${canHost ? `?host=${encodeURIComponent(hostKey)}` : ''}`,
+      );
     } catch {
       enqueueSnackbar(t("Couldn't create a meeting. Please try again."), { variant: 'error' });
       setCreating(false);

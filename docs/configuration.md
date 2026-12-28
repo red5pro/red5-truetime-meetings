@@ -131,7 +131,8 @@ These go on a meeting link, e.g. `https://meet.example.com/meetings/team-sync?ro
 
 The config service decides the role (see
 [Roles and hosts](../config-service/README.md#roles-and-hosts)): `?role=admin` no longer makes anyone a host.
-Without Google sign-in everyone joins as a publisher: `role` and `host` have no effect, and nobody hosts. With
+Without Google sign-in everyone joins as a publisher: `role` and `host` have no effect, nobody hosts, and the
+app offers no host links. With
 Google sign-in on, people who aren't signed in always get the `guest` role, and people whose email is in
 `MEETINGS_HOST_EMAILS` host every room. The link under **Meeting details** leaves the host key out; hosts get a
 separate **Copy host link**.
