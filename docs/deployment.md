@@ -122,6 +122,7 @@ make sure the noise suppression model is reachable at `<path>/noise-suppression/
   another host, add it to the policy file too. A blocked resource shows up as a CSP error in the browser console. To see what would break without blocking anything, rename the
   header to `Content-Security-Policy-Report-Only`. If you put your own TLS proxy in front, it can send these
   headers instead.
+
 - Room calls to the config service need a conference token. Anyone can request one from
   `POST /api/generate-token` for any room, but only as a participant: hosting needs a host link or an allow-listed
   Google sign-in (see [Roles and hosts](../config-service/README.md#roles-and-hosts)). The config service limits
