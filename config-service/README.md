@@ -23,8 +23,8 @@ How the app uses it is described in [Configuration](../docs/configuration.md) an
   upload limits, 503 when S3 isn't
   set up
 - **GET /health** - Health check endpoint (public)
-- **Authentication** - Bearer token authentication for config writes (`MEETINGS_CONFIG_ADMIN_TOKEN`), and a
-  conference token for room calls (below)
+- **Authentication** - Bearer token authentication for config writes (`MEETINGS_CONFIG_ADMIN_TOKEN`, or a Stream
+  Manager administrator's login token when `R5AS_AUTH_SECRET` is set), and a conference token for room calls (below)
 - **Validation** - Input validation for configuration values
 
 ## Conference tokens on room calls
@@ -124,8 +124,11 @@ GRANT ALL ON truetime_meetings.* TO 'truetime_studio'@'%';
 
 - `PORT` - Service port (default: 3001)
 - `CONFIG_FILE` - Path to config file (default: /data/config.json)
-- `MEETINGS_CONFIG_ADMIN_TOKEN` - Authentication token for write operations. No default: while it is unset (or
-  still the old `default-admin-token-change-me`), `POST`/`PUT /api/config` answer 503
+- `MEETINGS_CONFIG_ADMIN_TOKEN` - Authentication token for write operations. No default: unset, or still the old
+  `default-admin-token-change-me`, no token is accepted
+- `R5AS_AUTH_SECRET` - Stream Manager's auth secret. When set, config writes also accept a Stream Manager login token
+  with `ROLE_ADMIN` (default: off). With neither this nor `MEETINGS_CONFIG_ADMIN_TOKEN` set, `POST`/`PUT /api/config`
+  answer 503
 - `CONFERENCE_MASTER_KEY` - Conference master key of your Red5 Cloud deployment; needed for tokens and every
   `/api/room/...` call
 - `CONFERENCE_MASTER_SECRET` - Conference master secret that goes with it
