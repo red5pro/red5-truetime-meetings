@@ -10,8 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 # Copy package files
 COPY package*.json ./
 
-# Install all dependencies (including dev dependencies for build)
-RUN npm install --silent
+# Install the locked versions of all dependencies (including dev dependencies for build)
+RUN npm ci --silent
 
 # Install env-cmd for environment variable handling
 RUN npm install -g env-cmd
@@ -27,6 +27,8 @@ FROM nginx:1.31.9-alpine
 
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The start-up script writes security-headers.conf from this, adding the config service to the CSP
+COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf.template
 
 # Copy built app from builder stage
 COPY --from=builder /app/dist /usr/share/nginx/html

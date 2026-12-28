@@ -24,7 +24,7 @@ import { useCustomNotification } from '../CustomNotification';
 import { usePostRequest } from './usePostRequest';
 import { peerConfig, reactions } from '../constants/config';
 import { isNull } from '../utils/utils';
-import floating from '../utils/floating';
+import floating, { escapeHtml } from '../utils/floating';
 import { useTranslation } from 'react-i18next';
 
 // Type definitions
@@ -64,6 +64,7 @@ interface MediaControls {
 }
 
 interface Participants {
+  participants: Record<string, any>;
   setRaisedHands: React.Dispatch<React.SetStateAction<string[]>>;
   guestsWaitingApproval: Record<string, any>;
   setGuestsWaitingApproval: React.Dispatch<React.SetStateAction<Record<string, any>>>;
@@ -101,6 +102,7 @@ interface ConferenceState {
   roomName: string;
   token: string;
   role: UserRole;
+  setRole: (role: UserRole) => void;
   setToken: (token: string) => void;
   printStatLogs: boolean;
   printStatLogsRef: MutableRefObject<boolean>;
@@ -255,7 +257,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
       floating({
         content: `
     <div style="display: flex; flex-direction: column; align-items: center; gap: 2px;">
-        <span style="font-size: 1em;">${reaction}</span>
+        <span style="font-size: 1em;">${escapeHtml(reaction)}</span>
         <span style="
             background-color: rgba(66, 66, 66, 0.7);
             color: white;
@@ -266,7 +268,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
             white-space: nowrap;
             line-height: 1.2;
             font-weight: 500;
-        ">${streamName}</span>
+        ">${escapeHtml(streamName)}</span>
     </div>
         `,
         number: 1,
@@ -339,6 +341,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
     displayMessage,
     localVideoCreate,
     googleToken,
+    conferenceState.setRole,
   );
 
   const recording = useRecording(
@@ -368,6 +371,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
     conferenceState.roomName,
     conferenceState.role,
     displayMessage,
+    conferenceState.token ?? '',
   );
 
   const virtualBackground: VirtualBackground = useVirtualBackground(
@@ -388,6 +392,7 @@ export const useConference = (roomId: string): UseConferenceReturn => {
     participants.setRaisedHands,
     mediaControls.toggleMic,
     showInfo,
+    participants.participants,
   );
 
   const transcription = useTranscription(conferenceState.roomName, conferenceState.token);

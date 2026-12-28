@@ -29,7 +29,8 @@ it, and look at its logs.
 
 **Recording, captions or external streams fail.**
 The feature needs its `VITE_ENABLE_*` flag, the config service with valid master credentials, and support on your
-Red5 deployment.
+Red5 deployment. Guests and observers can't use server recording or external streams, and
+transcripts only load for someone who is in the room.
 
 **Noise suppression never finishes loading.**
 The model is served from `<basename>/noise-suppression/`. Check that path returns files on your server, or set

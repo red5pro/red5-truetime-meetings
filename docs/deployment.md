@@ -35,8 +35,8 @@ docker run -p 3000:80 \
   truetime-meetings
 ```
 
-`VITE_CONFIG_SERVICE_URL` is the only variable the container reads, and it's required: the container exits without
-it. Every other setting comes from the config service.
+`VITE_CONFIG_SERVICE_URL` is required: the container exits without it. Every other setting comes from the config
+service, apart from `CSP_CONNECT_SRC` (see the [security checklist](#security-checklist)).
 
 Build the config service image from its folder:
 
@@ -96,18 +96,50 @@ make sure the noise suppression model is reachable at `<path>/noise-suppression/
 
 ## Security checklist
 
-- Set a long, random `MEETINGS_CONFIG_ADMIN_TOKEN`. Anyone with it can change the app's settings.
+- Set a long, random `MEETINGS_CONFIG_ADMIN_TOKEN`. Anyone with it can change the app's settings. Without it,
+  config updates are refused.
 - Keep `CONFERENCE_MASTER_KEY` and `CONFERENCE_MASTER_SECRET` on the config service only. They never go to the
   browser.
 - Set the `VITE_AWS_*` recording upload keys on the config service, never in the app's build environment, and limit
   the key to writing into its bucket (see [Configuration](configuration.md#recording-uploads-amazon-s3)).
 - Keep `.env` files out of image builds. The repo's `.dockerignore` does this for the app image, because Vite
   builds every `VITE_*` value into the JavaScript.
-- Serve everything over HTTPS.
-- Room calls to the config service need a conference token, but anyone can request one from
-  `POST /api/generate-token` for any room and role. Rate limit the config service at your proxy, especially that
-  endpoint.
+- Serve everything over HTTPS. The image's nginx sends HSTS and a Content Security Policy from
+  [nginx-security-headers.conf](../nginx-security-headers.conf). The browser may only connect to the app's own
+  origin, the config service, Red5 Cloud (`*.red5.net`), PubNub and the S3 storage behind chat attachments, Mediapipe
+  and Google sign-in. On a self-hosted Red5 Pro server, or with `VITE_NOISE_SUPPRESSION_ASSETS_URL` on another host,
+  list those hosts in the container's `CSP_CONNECT_SRC`, space-separated:
+
+  ```bash
+  docker run -p 3000:80 \
+    -e VITE_CONFIG_SERVICE_URL=https://meet.example.com/config \
+    -e CSP_CONNECT_SRC="https://red5.example.com wss://red5.example.com" \
+    truetime-meetings
+  ```
+
+  Docker Compose mounts the policy file as it is, so add your config service and Red5 hosts to its `connect-src`
+  there unless they share the app's origin or are on `*.red5.net`. If you load scripts, workers or frames from
+  another host, add it to the policy file too. A blocked resource shows up as a CSP error in the browser console. To see what would break without blocking anything, rename the
+  header to `Content-Security-Policy-Report-Only`. If you put your own TLS proxy in front, it can send these
+  headers instead.
+
+- Room calls to the config service need a conference token. Anyone can request one from
+  `POST /api/generate-token` for any room, but only as a participant: hosting needs Google sign-in,
+  with a host link or an allow-listed email (see [Roles and hosts](../config-service/README.md#roles-and-hosts)). The config service limits
+  each client IP to 600 API requests a minute, 60 of them to that endpoint and 20 to `POST /api/rooms`, and answers
+  429 past that. The counts are kept per instance, so with several instances rate limit at your proxy too. Behind a
+  proxy, set `MEETINGS_TRUST_PROXY` so the limits count real client IPs. Users behind one NAT share a limit.
+- Set `MEETINGS_ALLOWED_ORIGINS` to the app's origin (e.g. `https://meet.example.com`) so other websites can't call
+  the config service from their visitors' browsers.
 
 ## Upgrading
 
 Pull the new version, rebuild both images and restart the containers. The config (file or database) is kept.
+
+The config service now runs as the unprivileged `node` user (uid 1000). A config file written by an older image
+belongs to root, so the service can read it but not save changes. Hand the volume over once (use your volume's
+name, e.g. `config-data` with Compose, which prefixes it with the project name):
+
+```bash
+docker run --rm -v meetings-config:/data alpine chown -R 1000:1000 /data
+```

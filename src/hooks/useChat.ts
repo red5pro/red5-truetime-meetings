@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect, MutableRefObject } from 'react';
 import { truncateText, getLang, truncateFileName } from '../utils/utils';
 import { FileType } from 'red5pro-conference-sdk';
+import { USER_ROLES } from '../constants/userRoles';
 
 // Type definitions
 
@@ -76,6 +77,7 @@ export const useChat = (
   setRaisedHands: React.Dispatch<React.SetStateAction<string[]>>,
   toggleMic: (muted: boolean) => void,
   showInfo: (message: string, options?: ShowInfoOptions) => void,
+  participants: Record<string, { uid?: string; role?: string; name?: string }>,
 ): UseChatReturn => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [numberOfUnReadMessages, setNumberOfUnReadMessages] = useState<number>(0);
@@ -87,6 +89,7 @@ export const useChat = (
   const toggleMicRef = useRef(toggleMic);
   const showInfoRef = useRef(showInfo);
   const setMessageDrawerOpenRef = useRef(setMessageDrawerOpen);
+  const participantsRef = useRef(participants);
 
   // Keep refs up to date
   useEffect(() => {
@@ -108,6 +111,10 @@ export const useChat = (
   useEffect(() => {
     setMessageDrawerOpenRef.current = setMessageDrawerOpen;
   }, [setMessageDrawerOpen]);
+
+  useEffect(() => {
+    participantsRef.current = participants;
+  }, [participants]);
 
   const handleSetMessages = useCallback((newMessage: Message) => {
     setMessages((oldMessages) => {
@@ -229,8 +236,18 @@ export const useChat = (
 
       const notificationEvent = chatMessage.messageEvent.message;
       const eventType = notificationEvent.eventType;
+      // Who sent it, as PubNub reports it (bound to their token), never the message's own claims
+      const sender = chatMessage.messageEvent.publisher;
+      const senderParticipant = Object.values(participantsRef.current).find(
+        (participant) => participant.uid === sender,
+      );
+      const senderIsHost = senderParticipant?.role === USER_ROLES.ADMIN;
+      // The name the sender's tile shows; their stream id if they aren't in the meeting. A name in
+      // the message itself could be anyone's
+      const senderName = senderParticipant?.name || sender;
 
       if (eventType === 'MESSAGE_RECEIVED') {
+        notificationEvent.name = senderName;
         if (chatMessage.messageEvent.publisher === publishStreamIdRef.current) {
           return;
         }
@@ -275,26 +292,22 @@ export const useChat = (
         handleSetMessages(notificationEvent);
       } else if (eventType === 'REACTIONS') {
         showReactionsRef.current(
+          sender,
+          senderName,
           // @ts-expect-error - legacy type mismatch, needs proper typing
-          notificationEvent.senderStreamId,
-          notificationEvent.senderStreamName,
           notificationEvent.reaction,
         );
       } else if (eventType === 'RAISED_HAND') {
+        // Only the sender's own hand: the stream id in the message could name anyone
         if (notificationEvent.isRaisedHand) {
-          // @ts-expect-error - callback param type mismatch with legacy types
-          setRaisedHandsRef.current((prev) => [...prev, notificationEvent.senderStreamId]);
+          setRaisedHandsRef.current((prev) => [...prev, sender]);
         } else {
-          setRaisedHandsRef.current((prev) =>
-            // @ts-expect-error - legacy type mismatch, needs proper typing
-            prev.filter(
-              (streamId) => streamId.localeCompare(notificationEvent.senderStreamId) !== 0,
-            ),
-          );
+          setRaisedHandsRef.current((prev) => prev.filter((streamId) => streamId !== sender));
         }
       } else if (eventType === 'TURN_YOUR_MIC_OFF') {
-        if (notificationEvent.streamId === publishStreamIdRef.current) {
-          showInfoRef.current(notificationEvent.senderStreamName + ' is muted you.');
+        // Only a host may mute someone else
+        if (notificationEvent.streamId === publishStreamIdRef.current && senderIsHost) {
+          showInfoRef.current(senderName + ' is muted you.');
           toggleMicRef.current(true);
         }
       }
