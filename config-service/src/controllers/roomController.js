@@ -23,9 +23,9 @@ const isHost = (req) => req.conference?.role === 'admin';
 // Recording without serverRecording=false records on the server
 const wantsServerRecording = (req) => req.query?.serverRecording !== 'false';
 
-// Upstream errors are logged, not returned: they can describe the deployment
-const failed = (res, action, error) => {
-  console.error(`Error ${action}:`, error);
+// The error is neither logged nor returned: its cause holds the request, with the admin token
+const failed = (res, action) => {
+  console.error(`Error ${action}`);
   res.status(500).json({ error: `Failed ${action}` });
 };
 
@@ -69,8 +69,8 @@ class RoomController {
       const status = await red5Client.isUserJoined(roomId, userId);
 
       res.json(status);
-    } catch (error) {
-      failed(res, 'checking join status', error);
+    } catch {
+      failed(res, 'checking join status');
     }
   }
 
@@ -79,8 +79,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.getExternalStreams();
       res.json(result);
-    } catch (error) {
-      failed(res, 'getting external streams', error);
+    } catch {
+      failed(res, 'getting external streams');
     }
   }
 
@@ -94,8 +94,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.addExternalStream(roomName, streamId);
       res.json(result);
-    } catch (error) {
-      failed(res, 'adding external stream', error);
+    } catch {
+      failed(res, 'adding external stream');
     }
   }
 
@@ -109,8 +109,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.removeExternalStream(roomName, streamId);
       res.json(result);
-    } catch (error) {
-      failed(res, 'removing external stream', error);
+    } catch {
+      failed(res, 'removing external stream');
     }
   }
 
@@ -128,8 +128,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.startRecording(roomName, null, recordingParams(req.query));
       res.json(result);
-    } catch (error) {
-      failed(res, 'starting recording', error);
+    } catch {
+      failed(res, 'starting recording');
     }
   }
 
@@ -147,8 +147,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.stopRecording(roomName, null, recordingParams(req.query));
       res.json(result);
-    } catch (error) {
-      failed(res, 'stopping recording', error);
+    } catch {
+      failed(res, 'stopping recording');
     }
   }
 
@@ -163,8 +163,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.blockUser(roomName, userId, blockDuration);
       res.json(result);
-    } catch (error) {
-      failed(res, 'blocking user', error);
+    } catch {
+      failed(res, 'blocking user');
     }
   }
 
@@ -178,8 +178,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.unblockUser(roomName, userId);
       res.json(result);
-    } catch (error) {
-      failed(res, 'unblocking user', error);
+    } catch {
+      failed(res, 'unblocking user');
     }
   }
 
@@ -194,8 +194,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.getTranscriptions(roomName, startTime, endTime);
       res.json(result);
-    } catch (error) {
-      failed(res, 'fetching transcriptions', error);
+    } catch {
+      failed(res, 'fetching transcriptions');
     }
   }
 
@@ -212,8 +212,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.startTranscription(roomName, userId);
       res.json(result);
-    } catch (error) {
-      failed(res, 'starting transcription', error);
+    } catch {
+      failed(res, 'starting transcription');
     }
   }
 
@@ -230,8 +230,8 @@ class RoomController {
       const red5Client = await red5Service.getClient();
       const result = await red5Client.stopTranscription(roomName, userId);
       res.json(result);
-    } catch (error) {
-      failed(res, 'stopping transcription', error);
+    } catch {
+      failed(res, 'stopping transcription');
     }
   }
 }
