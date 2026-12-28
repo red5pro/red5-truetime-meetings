@@ -2,6 +2,7 @@ import { Transform } from 'node:stream';
 import { S3Client } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import configService from '../services/configService.js';
+import { describeError } from '../utils/describeError.js';
 
 // Largest local recording the service accepts, in MB
 const DEFAULT_MAX_MB = 2048;
@@ -133,6 +134,8 @@ class RecordingUploadController {
     const key = `recordings/live/streams/localrecording_${keyPart(roomName)}_${timestamp}_${keyPart(claims.uid)}.zip`;
 
     const body = req.pipe(sizeLimit(limit));
+    // pipe() doesn't pass on a dropped connection, and the upload would wait for the rest forever
+    req.on('error', (error) => body.destroy(error));
     try {
       await this.createUpload(config, {
         Bucket: config.VITE_AWS_BUCKET_NAME,
@@ -144,7 +147,7 @@ class RecordingUploadController {
       if (error instanceof TooLargeError || body.errored instanceof TooLargeError) {
         return res.status(413).json({ error: 'Recording is too large' });
       }
-      console.error('Failed to upload local recording:', error);
+      console.error('Failed to upload local recording:', describeError(error));
       return res.status(502).json({ error: 'Failed to upload the recording' });
     }
 

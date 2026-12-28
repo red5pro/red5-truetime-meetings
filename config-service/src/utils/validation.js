@@ -50,6 +50,13 @@ export const applyDefaultTheme = (config) => {
   }
 };
 
+/** Settings as the API takes them: an object whose values are all text */
+export const isSettings = (body) =>
+  typeof body === 'object' &&
+  body !== null &&
+  !Array.isArray(body) &&
+  Object.values(body).every((value) => typeof value === 'string');
+
 export const validateConfig = (config) => {
   const errors = [];
 
@@ -58,6 +65,11 @@ export const validateConfig = (config) => {
     if (!ALLOWED_KEYS.has(key)) {
       errors.push(`Unknown config key: ${key}`);
     }
+  }
+
+  // Red5 calls go to this host with an admin token, so it can't be anything but a host
+  if (config.VITE_HOST && !/^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(config.VITE_HOST)) {
+    errors.push('VITE_HOST must be a host name, without a path');
   }
 
   // Validate URLs

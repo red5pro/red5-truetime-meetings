@@ -5,6 +5,7 @@ import configService from '../services/configService.js';
 import { bearerToken } from '../middleware/conferenceTokenMiddleware.js';
 import { verifyGoogleIdToken, isHostEmail } from '../services/googleAuth.js';
 import { hostKeyFor, isHostKey } from '../services/hostKeys.js';
+import { describeError } from '../utils/describeError.js';
 
 const ROLES = ['admin', 'moderator', 'publisher', 'subscriber', 'guest'];
 const HOST_ROLES = ['admin', 'moderator'];
@@ -56,6 +57,8 @@ class HttpError extends Error {
  * - a Google ID token, when Google sign-in is on, signs the caller in, and makes them a host when
  *   their verified email is in MEETINGS_HOST_EMAILS;
  * - a valid host key for the room makes them a host.
+ *
+ * `uid` is the user id their conference token proves, if they sent one.
  */
 async function identify(req, roomId, conferenceSecret) {
   const config = await configService.read();
@@ -63,6 +66,7 @@ async function identify(req, roomId, conferenceSecret) {
   const bearer = bearerToken(req);
 
   let signedIn = false;
+  let uid = null;
   let hostRole = null;
 
   let conference = null;
@@ -74,6 +78,7 @@ async function identify(req, roomId, conferenceSecret) {
 
   if (conference?.roomId === roomId) {
     signedIn = conference.role !== 'guest';
+    uid = conference.uid;
     if (HOST_ROLES.includes(conference.role)) hostRole = conference.role;
   } else if (googleEnabled && bearer && bearer !== 'guest') {
     let claims;
@@ -90,7 +95,22 @@ async function identify(req, roomId, conferenceSecret) {
 
   if (!hostRole && isHostKey(conferenceSecret, roomId, req.body?.hostKey)) hostRole = 'admin';
 
-  return { mustBeGuest: googleEnabled && !signedIn, hostRole };
+  return { mustBeGuest: googleEnabled && !signedIn, hostRole, uid };
+}
+
+/**
+ * Whether someone in the room already has this id. User ids are public (the lobby lists them) and
+ * chat, mute requests and transcription trust them, so a token for one would impersonate its owner.
+ * When Red5 can't say (it may not know a new room yet), nobody is taken to be there.
+ */
+async function isInRoom(red5Client, roomId, userId) {
+  try {
+    const { users } = await red5Client.getUserList(roomId, 1000);
+    return (users ?? []).some((user) => user.uid === userId);
+  } catch (error) {
+    console.warn('Cannot check who is in the room:', describeError(error));
+    return false;
+  }
 }
 
 class TokenController {
@@ -109,7 +129,14 @@ class TokenController {
     try {
       const red5Client = await red5Service.getClient();
       const { conferenceSecret } = red5Client.getCredentials();
-      const granted = grantedRole(role, await identify(req, roomId, conferenceSecret));
+      const caller = await identify(req, roomId, conferenceSecret);
+      const granted = grantedRole(role, caller);
+
+      // Their own id again (a renewal), or its screen share
+      const ownId = caller.uid && [caller.uid, `${caller.uid}-screenshare`].includes(userId);
+      if (!ownId && (await isInRoom(red5Client, roomId, userId))) {
+        return res.status(409).json({ error: 'This user is already in the room' });
+      }
 
       const minutes = tokenMinutes(expirationMinutes);
 
@@ -130,7 +157,7 @@ class TokenController {
       if (error instanceof HttpError) {
         return res.status(error.status).json({ error: error.message });
       }
-      console.error('Error generating token:', error);
+      console.error('Error generating token:', describeError(error));
       if (error.message === 'Master key or secret not configured') {
         return res.status(401).json({ error: 'Master key or secret not found' });
       }
@@ -148,7 +175,7 @@ class TokenController {
         hostKey: hostKeyFor(red5Client.getCredentials().conferenceSecret, roomId),
       });
     } catch (error) {
-      console.error('Error creating a room:', error);
+      console.error('Error creating a room:', describeError(error));
       res.status(500).json({ error: 'Failed to create a room' });
     }
   }
@@ -166,7 +193,7 @@ class TokenController {
         hostKey: hostKeyFor(red5Client.getCredentials().conferenceSecret, roomId),
       });
     } catch (error) {
-      console.error('Error making a host key:', error);
+      console.error('Error making a host key:', describeError(error));
       res.status(500).json({ error: 'Failed to make a host key' });
     }
   }

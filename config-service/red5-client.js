@@ -26,8 +26,8 @@ class Red5Client {
     this.credentials = this._extractCredentials();
 
     if (!this.credentials || !this._validateCredentials(this.credentials)) {
-      console.error('Failed to initialize Red5Client: Missing or invalid credentials');
-      return;
+      // Going on would sign tokens and host keys with an empty secret
+      throw new Error('Missing or invalid credentials in the master secret');
     }
 
     // Initialize PubNub client
@@ -35,7 +35,7 @@ class Red5Client {
       subscribeKey: this.credentials.subKey,
       publishKey: this.credentials.pubKey,
       secretKey: this.credentials.pubnubSecret,
-      userId: this.masterKey, // Default userId for SDK
+      userId: 'meetings-config-service', // Sent to PubNub, so not the master key
     });
   }
 
@@ -288,7 +288,7 @@ class Red5Client {
       const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
       return payload.pubnubToken || null;
     } catch (error) {
-      console.error('Failed to extract PubNub token', { cause: error });
+      console.error('Failed to extract PubNub token:', error.name);
       return null;
     }
   }
@@ -314,7 +314,7 @@ class Red5Client {
         isValid: payload.exp > Math.floor(Date.now() / 1000),
       };
     } catch (error) {
-      console.error('Failed to decode token', { cause: error });
+      console.error('Failed to decode token:', error.name);
       return null;
     }
   }
@@ -357,6 +357,7 @@ class Red5Client {
       const config = {
         method,
         url,
+        timeout: 30_000,
         headers: {
           Authorization: `Bearer ${adminToken}`,
           'Content-Type': 'application/json',

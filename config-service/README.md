@@ -44,7 +44,7 @@ checks its signature with the deployment's conference secret, so it needs `CONFE
 
 Without a token the answer is 401, with a token for another room or the wrong role 403. Recording calls pass on only
 `recordParticipantStreams`, `recordingType`, `serverRecording` and `localRecording`; failed Conference API calls answer
-500 with a generic message (the details are logged). The public calls are the ones a
+500 with a generic message (the log says only which action failed). The public calls are the ones a
 browser makes before it has a token: loading the settings, getting the token, and the lobby's list of who is in the
 room.
 
@@ -66,6 +66,10 @@ service decides:
    - a conference token for the same room with that role, in `Authorization` (how a host's screen share gets its
      token).
 4. Anyone else gets `publisher`.
+
+A `userId` that is already in the room answers 409, so nobody can take over a participant's id, unless the caller sends
+that user's own conference token (a renewal, or their screen share). Someone rejoining with a fixed id has to wait until
+Red5 has dropped their old connection.
 
 Each issued token is logged with its room, user, role, lifetime in minutes and client IP, never the token itself:
 `Token issued: {"roomId":"team-sync","userId":"Alex_abc123","role":"publisher","minutes":60,"ip":"203.0.113.7"}`.
@@ -243,15 +247,20 @@ any other key is rejected.
 The service includes the following security features:
 
 ✅ **Authentication** - All write operations (POST/PUT) require Bearer token authentication
-✅ **Validation** - All config values are validated before being saved
-✅ **CORS** - CORS is enabled for frontend access
-✅ **Read-only public endpoint** - GET endpoint is public (config is not sensitive)
+✅ **Validation** - Config values must be text; hosts, booleans and themes are checked before being saved
+✅ **CORS** - Limited to `MEETINGS_ALLOWED_ORIGINS` when it is set
+✅ **Rate limits** - Per client IP (per /64 for IPv6), tighter on tokens, rooms, host keys and config writes
+✅ **Masked secrets** - `GET /api/config` is public: it returns known settings only, with the AWS and PubNub keys as `***`
+✅ **Clean logs** - Failures are logged as error names, codes and HTTP statuses, never tokens, keys or settings
+
+The browser needs the TURN user name and password to connect, so `GET /api/config` returns them to anyone. Use TURN
+credentials made for this app only, with a quota, and rotate them.
 
 ### Production Deployment Checklist
 
 1. ✅ **Set a strong MEETINGS_CONFIG_ADMIN_TOKEN** - Add to docker-compose.yml environment variables
 2. ⚠️ **Use HTTPS** - Deploy behind a reverse proxy with SSL/TLS
-3. ⚠️ **Rate limiting** - Consider adding rate limiting for production (optional)
+3. ⚠️ **Trust your proxy** - Set `MEETINGS_TRUST_PROXY`, or every user behind it shares one rate limit
 4. ⚠️ **Network isolation** - Consider restricting config service to internal network only
 5. ⚠️ **Audit logging** - Add logging for config changes (already logs to console)
 

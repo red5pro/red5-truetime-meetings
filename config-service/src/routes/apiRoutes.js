@@ -19,8 +19,19 @@ router.use(rateLimit(600));
 
 // Config Routes
 router.get('/config', configController.getConfig);
-router.post('/config', authMiddleware, configController.updateConfig.bind(configController));
-router.put('/config', authMiddleware, configController.replaceConfig.bind(configController));
+const configWrites = rateLimit(30);
+router.post(
+  '/config',
+  configWrites,
+  authMiddleware,
+  configController.updateConfig.bind(configController),
+);
+router.put(
+  '/config',
+  configWrites,
+  authMiddleware,
+  configController.replaceConfig.bind(configController),
+);
 
 // Token Routes. Public: this is how a browser gets its conference token. The role is decided
 // there: hosting needs a host key, a host's conference token or an allow-listed Google sign-in
@@ -30,6 +41,7 @@ router.post('/rooms', rateLimit(20), tokenController.createRoom.bind(tokenContro
 // The host key of a named room, for admins and integrations
 router.post(
   '/rooms/:roomId/host-key',
+  rateLimit(60),
   authMiddleware,
   tokenController.getHostKey.bind(tokenController),
 );
@@ -111,6 +123,7 @@ router.post(
 // Health/Utils Routes. Public: checked before joining
 router.get(
   '/check-node-group-availability',
+  rateLimit(60),
   healthController.checkNodeGroupAvailability.bind(healthController),
 );
 router.get('/health-check', healthController.check.bind(healthController));

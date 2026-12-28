@@ -8,7 +8,7 @@ let cache = { certs: null, expires: 0 };
 
 async function googleCerts() {
   if (cache.certs && Date.now() < cache.expires) return cache.certs;
-  const response = await fetch(CERTS_URL);
+  const response = await fetch(CERTS_URL, { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) {
     throw new Error(`Can't fetch Google's certificates: HTTP ${response.status}`);
   }

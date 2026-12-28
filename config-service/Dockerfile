@@ -2,6 +2,8 @@ FROM node:22-bookworm-slim
 
 WORKDIR /app
 
+ENV NODE_ENV=production
+
 # Tools that node:*-alpine shipped via busybox; health probes may rely on them
 RUN apt-get update \
     && apt-get install -y --no-install-recommends wget curl netcat-openbsd ca-certificates \

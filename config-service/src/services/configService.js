@@ -1,4 +1,5 @@
-import { resolveTheme } from '../utils/validation.js';
+import { ALLOWED_KEYS, resolveTheme } from '../utils/validation.js';
+import { describeError } from '../utils/describeError.js';
 import { createFileStore, readConfigFile } from './stores/fileStore.js';
 import { createMysqlStore, mysqlSettings } from './stores/mysqlStore.js';
 
@@ -12,6 +13,16 @@ const SENSITIVE_FIELDS = [
   'VITE_AWS_ACCESS_KEY',
   'VITE_AWS_SECRET_ACCESS_KEY',
 ];
+
+// The only settings GET /api/config returns: what can be saved, and what only the file or database can
+// hold. Anything else stored there by mistake, such as another secret, stays on the service.
+const PUBLIC_KEYS = new Set([
+  ...ALLOWED_KEYS,
+  'VITE_ANALYTICS_ENDPOINT',
+  'VITE_CAMERA_RESOLUTION',
+  'VITE_NOISE_SUPPRESSION_ASSETS_URL',
+  'VITE_NOISE_SUPPRESSION_LEVEL',
+]);
 
 function envDefaults() {
   return {
@@ -80,7 +91,7 @@ class ConfigService {
       const config = await this.getStore().load();
       return { ...config, VITE_DEFAULT_THEME: resolveTheme(config.VITE_DEFAULT_THEME) };
     } catch (error) {
-      console.error('Error reading config:', error);
+      console.error('Error reading config:', describeError(error));
       throw new Error('Failed to read configuration', { cause: error });
     }
   }
@@ -89,7 +100,9 @@ class ConfigService {
     let currentConfig = {};
     try {
       currentConfig = await this.read();
-    } catch {
+    } catch (error) {
+      // Saving over a config that exists but can't be read now would drop it, Google sign-in included
+      if (error.cause?.code !== 'ENOENT') throw error;
       console.log('No existing config found, creating new one during update');
     }
 
@@ -106,7 +119,8 @@ class ConfigService {
     let currentConfig = {};
     try {
       currentConfig = await this.read();
-    } catch {
+    } catch (error) {
+      if (error.cause?.code !== 'ENOENT') throw error;
       console.log('No existing config found, nothing to carry over during replace');
     }
 
@@ -132,7 +146,9 @@ class ConfigService {
   }
 
   maskSensitiveFields(config) {
-    const masked = { ...config };
+    const masked = Object.fromEntries(
+      Object.entries(config).filter(([key]) => PUBLIC_KEYS.has(key)),
+    );
     for (const field of SENSITIVE_FIELDS) {
       if (masked[field]) {
         masked[field] = MASK;

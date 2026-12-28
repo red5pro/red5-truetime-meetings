@@ -18,6 +18,16 @@ const recordingParams = (query = {}) => {
   return Object.keys(params).length > 0 ? params : null;
 };
 
+// What the lobby shows of the people in a room. The list is public, so nothing else Red5 returns about
+// them goes out, their role included: it would tell anyone who the host is
+const publicUser = ({ uid, metaData, joinTime, audioEnabled, videoEnabled }) => ({
+  uid,
+  metaData,
+  joinTime,
+  audioEnabled,
+  videoEnabled,
+});
+
 const isHost = (req) => req.conference?.role === 'admin';
 
 // Recording without serverRecording=false records on the server
@@ -42,7 +52,7 @@ class RoomController {
 
       res.json({
         success: true,
-        users: result.users ?? [],
+        users: (result.users ?? []).map(publicUser),
         userCount: result.userCount ?? 0,
       });
     } catch (error) {
