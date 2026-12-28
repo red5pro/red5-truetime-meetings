@@ -45,6 +45,8 @@ interface VideoCardProps extends VideoHTMLAttributes<HTMLVideoElement> {
   isScreenShare?: boolean;
   /** Show the name chip; off where the page shows the name itself (the lobby preview). */
   showName?: boolean;
+  /** How the video fills the tile; defaults to cover for your own camera, contain for others. */
+  fit?: 'cover' | 'contain';
 }
 
 /** Props some layouts still pass from the old tile; they mean nothing to a <video>. */
@@ -198,6 +200,7 @@ const VideoCard = React.memo<VideoCardProps>((props) => {
     metaData,
     isScreenShare = false,
     showName = true,
+    fit,
     ...rest
   } = props;
   const videoProps = { ...rest } as VideoHTMLAttributes<HTMLVideoElement> & Record<string, unknown>;
@@ -248,7 +251,7 @@ const VideoCard = React.memo<VideoCardProps>((props) => {
         audioEnabled={!isMicMuted}
         // Your own camera is mirrored and fills its tile; others keep their whole frame
         mirrored={isMine && !isScreenShare}
-        fit={isMine ? 'cover' : 'contain'}
+        fit={fit ?? (isMine ? 'cover' : 'contain')}
         highlighted={isTalking}
         avatar={
           isPending ? (
