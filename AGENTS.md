@@ -96,3 +96,31 @@ npm run build
 ```
 
 Run tests and lint before finishing a change.
+
+## Commits and pull requests
+
+- Branch from the current epic branch (`epic/<NAME>`, now `epic/BOSTON`, the default branch) as `<TICKET>`
+  or `feature/<TICKET>`, and open the pull request against it.
+- Commit subjects: imperative, capitalized, no trailing period, about 72 characters. Add a body when the change
+  is not obvious: what changed and why. Keep commits focused; never stage generated output (`dist/`,
+  `coverage/`, `public/build-info.json`, `public/noise-suppression/`).
+- Pull request title: ticket key first, e.g. `TTS-123: Show the whole camera frame`. Fill the sections of
+  `.github/pull_request_template.md`.
+- Epic branches are protected: one approval from someone else, resolved review threads and passing checks.
+  Label an emergency fix `hotfix`; it still needs the review.
+
+## Checks
+
+Every pull request runs `.github/workflows/pr-checks.yml` (`Root Repository Checks`, `Config Service Checks`:
+build, lint, tests), `ci.yml` (`ci-shellcheck`, `ci-yaml`, `ci-actionlint`) and `sast.yml` (`sast-trivy`,
+`sast-gitleaks`). Job names are referenced by branch rules: do not rename them.
+
+## Security
+
+- Never commit secrets: `.env*` files with real values, `public/config.json`, `config-service/config.json`,
+  admin or conference tokens, AWS, PubNub, TURN or Google OAuth credentials. Docs and examples use
+  placeholders such as `your-admin-token`.
+- `sast-gitleaks` scans the commits of each pull request and fails it on a secret. A committed secret must be
+  rotated; deleting it does not remove it from history.
+- `sast-trivy` fails on HIGH/CRITICAL vulnerabilities, Dockerfile misconfigurations and secrets. Fix or upgrade
+  first; an accepted finding goes in `.trivyignore.yaml` with a `statement` saying why.
